@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAIOS — Persistent Local Developer Cloud on Kubernetes</title>
+  <meta name="description" content="RAIOS is an open-source, persistent local developer cloud on Docker Desktop Kubernetes with AWS, GCP, and Azure compatibility, PostgreSQL, FerretDB, Redis, S3, and zero-overhead local AI." />
+  <meta property="og:title" content="RAIOS — Persistent Local Developer Cloud" />
+  <meta property="og:description" content="Frugal cloud engineering: a full persistent multi-cloud region (AWS/GCP/Azure, PostgreSQL, FerretDB, Redis, S3, Lambda, Local AI) on a single laptop." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://getraios.io" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <style>
+    :root {
+      --bg: #050811;
+      --bg-elev: #0b1120;
+      --panel: #0f172a;
+      --panel-2: #111c33;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(56, 189, 248, 0.32);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #0ea5e9;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --purple: #a78bfa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background:
+        radial-gradient(900px 420px at 50% -120px, rgba(56, 189, 248, 0.16), transparent 70%),
+        radial-gradient(600px 360px at 85% 18%, rgba(52, 211, 153, 0.08), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* NAV */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      background: rgba(5, 8, 17, 0.78);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 20px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.08rem;
+      letter-spacing: 0.04em;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--green);
+      box-shadow: 0 0 12px var(--green);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .nav-links a:hover { color: var(--text); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .btn:hover { border-color: var(--border-strong); background: var(--panel-2); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent;
+      color: #031320;
+    }
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    }
+
+    /* HERO */
+    .hero {
+      padding: 84px 0 56px;
+      text-align: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: rgba(56, 189, 248, 0.09);
+      color: #bae6fd;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 22px;
+    }
+    .pill span.dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--green);
+    }
+    h1 {
+      margin: 0 auto 18px;
+      max-width: 860px;
+      font-size: clamp(2.2rem, 5vw, 3.65rem);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+    }
+    .gradient-text {
+      background: linear-gradient(95deg, #ffffff 20%, #38bdf8 65%, #34d399 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero p.lead {
+      margin: 0 auto 30px;
+      max-width: 700px;
+      color: var(--muted);
+      font-size: 1.08rem;
+    }
+    .hero-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 42px;
+    }
+
+    /* TERMINAL */
+    .terminal {
+      max-width: 780px;
+      margin: 0 auto;
+      text-align: left;
+      background: #070c18;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    }
+    .term-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: #0d1526;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .term-dots { display: flex; gap: 6px; }
+    .term-dots i {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      display: block;
+    }
+    .term-body {
+      padding: 18px 20px;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      overflow-x: auto;
+    }
+    .term-line { margin: 4px 0; white-space: pre; }
+    .c-prompt { color: var(--green); }
+    .c-cmd { color: #f8fafc; }
+    .c-comment { color: #64748b; }
+    .c-out { color: #7dd3fc; }
+    .copy-btn {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #bae6fd;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(56, 189, 248, 0.22); }
+
+    /* STATS STRIP */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 14px;
+      margin: 44px 0 20px;
+    }
+    .stat {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      text-align: center;
+    }
+    .stat-val {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* SECTIONS */
+    section { padding: 64px 0; }
+    .sec-head {
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto 40px;
+    }
+    .sec-kicker {
+      color: var(--accent);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: clamp(1.6rem, 3vw, 2.25rem);
+      letter-spacing: -0.02em;
+    }
+    .sec-head p { margin: 0; color: var(--muted); }
+
+    /* CARDS */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+    .card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+    .card-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+    .card-tag.green { background: rgba(52, 211, 153, 0.12); color: var(--green); }
+    .card-tag.purple { background: rgba(167, 139, 250, 0.14); color: var(--purple); }
+    .card h3 { margin: 0 0 8px; font-size: 1.06rem; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+
+    /* ARCHITECTURE */
+    .arch-stack {
+      max-width: 920px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+    .arch-layer {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 22px;
+    }
+    .arch-layer.highlight {
+      border-color: var(--border-strong);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(15, 23, 42, 0.95));
+    }
+    .arch-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    .arch-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+    }
+    .arch-arrow {
+      text-align: center;
+      color: var(--accent);
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+
+    /* TABLE */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.89rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.8);
+    }
+    tr:last-child td { border-bottom: none; }
+    td code {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.08);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    /* TABS */
+    .tabs {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      padding: 8px 15px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--muted);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      border-color: var(--border-strong);
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--text);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ROADMAP */
+    .roadmap {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+    }
+    .rm-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+    }
+    .rm-card.live { border-color: rgba(52, 211, 153, 0.4); }
+    .rm-card ul {
+      margin: 12px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .rm-card li { margin-bottom: 6px; }
+
+    /* FOOTER */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0 48px;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+    .foot-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
+    .foot-links a:hover { color: var(--text); }
+
+    @media (max-width: 720px) {
+      .nav-links { display: none; }
+      .hero { padding: 54px 0 36px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <span class="brand-dot"></span>
+        <span>RAIOS</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#multicloud">Multi-Cloud</a>
+        <a href="#quickstart">Quick Start</a>
+        <a href="#roadmap">Roadmap</a>
+      </nav>
+      <div style="display:flex; gap:10px;">
+        <a class="btn" href="https://github.com/rethinasukumar/raios" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="btn btn-primary" href="#quickstart">Get Started</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container">
+        <div class="pill">
+          <span class="dot"></span>
+          v0.2.0 • Apache 2.0 Open Source • Frugal Cloud Engineering
+        </div>
+        <h1>
+          A full persistent <span class="gradient-text">multi-cloud region</span> on a single laptop.
+        </h1>
+        <p class="lead">
+          RAIOS turns Docker Desktop Kubernetes into a real local developer cloud — with persistent PostgreSQL, FerretDB (MongoDB API), Redis, S3 object storage, VM-style compute, AWS/GCP/Azure compatibility, Web Console, and zero-overhead local AI.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#quickstart">Install in 60 Seconds</a>
+          <a class="btn" href="https://github.com/rethinasukumar/raios" target="_blank" rel="noopener">Star on GitHub ★</a>
+        </div>
+
+        <div class="terminal">
+          <div class="term-bar">
+            <div class="term-dots">
+              <i style="background:#ef4444"></i>
+              <i style="background:#f59e0b"></i>
+              <i style="background:#22c55e"></i>
+            </div>
+            <span>raios — quickstart</span>
+            <button class="copy-btn" onclick="copyCode('hero-code', this)">Copy</button>
+          </div>
+          <div class="term-body" id="hero-code"><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">git clone https://github.com/rethinasukumar/raios.git && cd raios</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">pip install -e ".[controlplane]"</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios region init && raios region deploy</span></div><div class="term-line"><span class="c-out">[RAIOS] Region ready • Floci AWS (:4566) • Model Runner AI • Console http://127.0.0.1:8080/console</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios app deploy synthetic-bank</span></div><div class="term-line"><span class="c-out">[RAIOS] Deployed PostgreSQL + Redis + Silo S3 + Bank API + CronJob + Lambda</span></div></div>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-val">13</div>
+            <div class="stat-label">Core Cloud Primitives</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val">3 Clouds</div>
+            <div class="stat-label">AWS • GCP • Azure APIs</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val">0 MiB</div>
+            <div class="stat-label">K8s RAM for Local AI</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val">100%</div>
+            <div class="stat-label">Persistent PVC Storage</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val">Apache 2.0</div>
+            <div class="stat-label">Free &amp; Open Source</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section id="features">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">Why RAIOS</div>
+          <h2>Real infrastructure. Thin laptop footprint.</h2>
+          <p>RAIOS is the control plane. Kubernetes is the runtime. Floci provides multi-cloud compatibility.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <span class="card-tag">Real Services</span>
+            <h3>Not just API mocks</h3>
+            <p>Calling <code>aws rds create-db-instance</code> through the RAIOS AWS Gateway creates a real persistent Kubernetes PostgreSQL StatefulSet + PVC and syncs credentials into Secrets Manager.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-tag green">Persistent by Default</span>
+            <h3>Data survives restarts</h3>
+            <p>PostgreSQL, FerretDB v2 (DocumentDB), Redis, Silo S3, VM-style Linux instances, and Floci all run on Kubernetes PVCs — preserved safely on delete unless <code>--delete-data</code> is passed.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-tag purple">Zero-Overhead AI</span>
+            <h3>Docker Model Runner + Diagnose</h3>
+            <p><code>raios ai</code> and <code>raios diagnose</code> use Docker Desktop's native Model Runner so local LLMs and grounded incident diagnosis consume 0 MiB inside Kubernetes.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-tag">Multi-Cloud</span>
+            <h3>AWS, GCP &amp; Azure on one box</h3>
+            <p>Test Terraform, AWS CLI, boto3, and multi-cloud SDKs locally against persistent Floci endpoints — AWS (<code>:4566</code>), GCP (<code>:4588</code>), and Azure (<code>:4577</code>).</p>
+          </article>
+
+          <article class="card">
+            <span class="card-tag green">Frugal NoSQL</span>
+            <h3>FerretDB v2 + DocumentDB</h3>
+            <p>Full MongoDB wire-protocol compatibility (<code>mongosh</code>, <code>pymongo</code>, Mongoose) powered by Apache 2.0 FerretDB v2 and Microsoft's open-source PostgreSQL DocumentDB extension.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-tag purple">Web Console</span>
+            <h3>Visual Control Plane included</h3>
+            <p><code>raios region deploy</code> launches a dark-mode Web Console at <code>localhost:8080/console</code> with one-click Synthetic Bank deploy, live logs, and grounded AI diagnostics.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ARCHITECTURE -->
+    <section id="architecture">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">Architecture</div>
+          <h2>Cleanly layered, pluggable from day one</h2>
+          <p>Every CLI command, Web Console action, and Cloud Protocol Gateway targets one unified <code>RuntimeProvider</code> interface.</p>
+        </div>
+
+        <div class="arch-stack">
+          <div class="arch-layer">
+            <div class="arch-title">Developer Interfaces &amp; Cloud SDKs</div>
+            <div class="arch-chips">
+              <span class="chip">raios CLI (Typer)</span>
+              <span class="chip">Web Console (:8080/console)</span>
+              <span class="chip">AWS CLI / boto3 / Terraform (:4566)</span>
+              <span class="chip">GCP SDK (:4588)</span>
+              <span class="chip">Azure SDK (:4577)</span>
+            </div>
+          </div>
+          <div class="arch-arrow">↓</div>
+          <div class="arch-layer highlight">
+            <div class="arch-title">RAIOS Control Plane (FastAPI) &amp; Protocol Gateways</div>
+            <div class="arch-chips">
+              <span class="chip">AWS RDS Gateway → Real K8s Postgres</span>
+              <span class="chip">Floci Multi-Cloud (Hybrid PVC)</span>
+              <span class="chip">RuntimeProvider Interface</span>
+              <span class="chip">Grounded AI Diagnostics</span>
+            </div>
+          </div>
+          <div class="arch-arrow">↓</div>
+          <div class="arch-layer">
+            <div class="arch-title">Execution Layer — Docker Desktop Kubernetes + Native Model Runner</div>
+            <div class="arch-chips">
+              <span class="chip">PostgreSQL 16 (PVC)</span>
+              <span class="chip">FerretDB v2 + DocumentDB (PVC)</span>
+              <span class="chip">Redis 7 (PVC)</span>
+              <span class="chip">Silo S3 (PVC)</span>
+              <span class="chip">K8s Lambda Pods</span>
+              <span class="chip">Linux Compute + Apps</span>
+              <span class="chip">Docker Model Runner (:12434)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MULTI-CLOUD MATRIX -->
+    <section id="multicloud">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">First-Principles Mapping</div>
+          <h2>One local cloud, mapped across all 3 hyperscalers</h2>
+          <p>Learn and build cloud-native architectures locally without cloud bills.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Primitive</th>
+                <th>RAIOS Local Engine</th>
+                <th>AWS (:4566)</th>
+                <th>GCP (:4588)</th>
+                <th>Azure (:4577)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>VM-Style Compute</td><td><code>raios compute</code> (Linux + PVC)</td><td>EC2</td><td>Compute Engine</td><td>Virtual Machines</td></tr>
+              <tr><td>Containers / Apps</td><td><code>raios app</code> (Catalog &amp; <code>--image</code>)</td><td>ECS / App Runner</td><td>Cloud Run</td><td>Container Apps</td></tr>
+              <tr><td>Jobs &amp; Cron</td><td><code>raios job</code> (K8s Job / CronJob)</td><td>Batch / EventBridge</td><td>Cloud Run Jobs</td><td>Container Apps Jobs</td></tr>
+              <tr><td>Serverless</td><td><code>raios function</code> (K8s Pods)</td><td>Lambda</td><td>Cloud Functions</td><td>Azure Functions</td></tr>
+              <tr><td>Relational SQL</td><td><code>raios db</code> (PostgreSQL 16)</td><td>RDS (Gateway)</td><td>Cloud SQL</td><td>Azure PostgreSQL</td></tr>
+              <tr><td>Document NoSQL</td><td><code>raios docdb</code> (FerretDB v2)</td><td>DocumentDB / DynamoDB</td><td>Firestore (MongoDB)</td><td>Cosmos DB (MongoDB)</td></tr>
+              <tr><td>Queues</td><td><code>raios queue</code> (Redis 7) + Floci</td><td>SQS / SNS</td><td>Pub/Sub</td><td>Service Bus</td></tr>
+              <tr><td>Object Storage</td><td><code>raios storage</code> (Silo S3)</td><td>S3</td><td>Cloud Storage</td><td>Blob Storage</td></tr>
+              <tr><td>Block Storage</td><td><code>raios volume</code> (K8s PVCs)</td><td>EBS</td><td>Persistent Disk</td><td>Managed Disk</td></tr>
+              <tr><td>Local AI</td><td><code>raios ai</code> (Model Runner)</td><td>Bedrock / OpenAI</td><td>Vertex AI</td><td>Azure OpenAI</td></tr>
+              <tr><td>Observability</td><td><code>raios logs</code> + <code>raios diagnose</code></td><td>CloudWatch Logs</td><td>Cloud Logging</td><td>Azure Monitor</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE QUICK START -->
+    <section id="quickstart">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">Try It Now</div>
+          <h2>From zero to full cloud stack in minutes</h2>
+          <p>Requires Docker Desktop (Kubernetes enabled) and Python 3.10+.</p>
+        </div>
+
+        <div class="tabs">
+          <button class="tab-btn active" onclick="showTab('tab-stack', this)">Synthetic Bank Stack</button>
+          <button class="tab-btn" onclick="showTab('tab-aws', this)">AWS RDS Gateway</button>
+          <button class="tab-btn" onclick="showTab('tab-docdb', this)">FerretDB NoSQL</button>
+          <button class="tab-btn" onclick="showTab('tab-ai', this)">Local AI &amp; Diagnose</button>
+        </div>
+
+        <div id="tab-stack" class="tab-panel active">
+          <div class="terminal">
+            <div class="term-bar">
+              <span>1-Command Reference Stack</span>
+              <button class="copy-btn" onclick="copyCode('code-stack', this)">Copy</button>
+            </div>
+            <div class="term-body" id="code-stack"><div class="term-line"><span class="c-comment"># Bootstrap local region (auto-enables Floci AWS, Model Runner AI, Web Console)</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios region init && raios region deploy</span></div><div class="term-line"><span class="c-comment"># Deploy full Synthetic Bank stack (Postgres + Redis + S3 + FastAPI + CronJob + Lambda)</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios app deploy synthetic-bank</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios compute list</span></div></div>
+          </div>
+        </div>
+
+        <div id="tab-aws" class="tab-panel">
+          <div class="terminal">
+            <div class="term-bar">
+              <span>AWS CLI → Real Kubernetes PostgreSQL</span>
+              <button class="copy-btn" onclick="copyCode('code-aws', this)">Copy</button>
+            </div>
+            <div class="term-body" id="code-aws"><div class="term-line"><span class="c-comment"># Terminal 1: start the RAIOS AWS Protocol Gateway</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios aws gateway</span></div><div class="term-line"><span class="c-comment"># Terminal 2: standard AWS CLI creates a real K8s PostgreSQL StatefulSet + PVC</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">aws --endpoint-url http://127.0.0.1:4566 rds create-db-instance --db-instance-identifier ledger --db-instance-class db.t3.micro --engine postgres</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios db list</span></div></div>
+          </div>
+        </div>
+
+        <div id="tab-docdb" class="tab-panel">
+          <div class="terminal">
+            <div class="term-bar">
+              <span>MongoDB-Compatible FerretDB v2 + DocumentDB</span>
+              <button class="copy-btn" onclick="copyCode('code-docdb', this)">Copy</button>
+            </div>
+            <div class="term-body" id="code-docdb"><div class="term-line"><span class="c-comment"># Provision persistent FerretDB v2 backed by PostgreSQL 17 + DocumentDB</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios docdb create catalog</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios docdb credentials catalog</span></div><div class="term-line"><span class="c-comment"># Drop straight into interactive mongosh (or --sql for psql)</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios docdb connect catalog</span></div></div>
+          </div>
+        </div>
+
+        <div id="tab-ai" class="tab-panel">
+          <div class="terminal">
+            <div class="term-bar">
+              <span>RAIOS Intelligence (Docker Model Runner)</span>
+              <button class="copy-btn" onclick="copyCode('code-ai', this)">Copy</button>
+            </div>
+            <div class="term-body" id="code-ai"><div class="term-line"><span class="c-comment"># Pull a compact local model (0 MiB Kubernetes RAM)</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios ai pull ai/smollm2</span></div><div class="term-line"><span class="c-comment"># Deterministic K8s health checks + grounded local AI incident summary</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios diagnose synthetic-bank</span></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROADMAP -->
+    <section id="roadmap">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">Roadmap</div>
+          <h2>Built in the open, milestone by milestone</h2>
+        </div>
+
+        <div class="roadmap">
+          <div class="rm-card live">
+            <span class="card-tag green">v0.2.0 • Live Now</span>
+            <h3>Single-Laptop Cloud Region</h3>
+            <ul>
+              <li>Docker Desktop Kubernetes runtime &amp; pluggable <code>RuntimeProvider</code></li>
+              <li>PostgreSQL, FerretDB v2, Redis, Silo S3, PVCs, Linux Compute, Apps, Jobs, Lambda</li>
+              <li>Persistent Floci AWS / GCP / Azure + AWS RDS Protocol Gateway</li>
+              <li>Docker Model Runner AI, grounded <code>raios diagnose</code>, &amp; Web Console</li>
+            </ul>
+          </div>
+
+          <div class="rm-card">
+            <span class="card-tag">v0.3.0 • Next</span>
+            <h3>Enterprise Guardrails &amp; DX</h3>
+            <ul>
+              <li>Ultra-thin Metrics (<code>metrics-server</code> + Console CPU/RAM sparklines)</li>
+              <li>Local Ingress &amp; DNS (<code>*.raios.local</code>, zero manual port-forwarding)</li>
+              <li><strong>RAIOS ZTrust:</strong> Cedar/OPA Zero-Trust IAM &amp; scoped ServiceAccounts</li>
+              <li><strong>RAIOS Landing Zone:</strong> Multi-environment (<code>dev</code>/<code>prod</code>) blueprint</li>
+            </ul>
+          </div>
+
+          <div class="rm-card">
+            <span class="card-tag purple">v0.4.0 • Future</span>
+            <h3>Multi-Laptop Federation</h3>
+            <ul>
+              <li><strong>RAIOS Fiber:</strong> WireGuard / Headscale encrypted mesh across laptops</li>
+              <li>Multi-region workload placement &amp; failover demos</li>
+              <li>Remote Kubernetes &amp; bare-metal <code>RuntimeProvider</code> plugins</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container foot-inner">
+      <div>
+        <strong style="color:var(--text);">RAIOS</strong> — Open-source local developer cloud (Apache 2.0) • Built by Rethina Kumar Sukumar
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/rethinasukumar/raios" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/rethinasukumar/raios/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/rethinasukumar/raios/blob/main/LICENSE" target="_blank" rel="noopener">Apache 2.0 License</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    function showTab(id, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function copyCode(id, btn) {
+      const el = document.getElementById(id);
+      const lines = Array.from(el.querySelectorAll('.c-cmd')).map(n => n.textContent.trim());
+      navigator.clipboard.writeText(lines.join('\n')).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = orig; }, 1500);
+      });
+    }
+  </script>
+</body>
+</html>
