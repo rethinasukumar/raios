@@ -1,0 +1,49 @@
+﻿apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello-raios
+  namespace: raios-workloads
+  labels:
+    app: hello-raios
+    app.kubernetes.io/managed-by: raios
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hello-raios
+  template:
+    metadata:
+      labels:
+        app: hello-raios
+        app.kubernetes.io/managed-by: raios
+    spec:
+      containers:
+        - name: hello-raios
+          image: nginx:alpine
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-raios
+  namespace: raios-workloads
+  labels:
+    app.kubernetes.io/managed-by: raios
+spec:
+  selector:
+    app: hello-raios
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+  type: ClusterIP

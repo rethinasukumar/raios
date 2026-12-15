@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAIOS Developer Cloud Console</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --sidebar: #0b1120;
+      --panel: #111827;
+      --panel-hover: #162033;
+      --input: #0b1222;
+      --border: #1f2b3e;
+      --border-strong: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+    aside {
+      width: 232px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 20;
+    }
+    .brand {
+      padding: 20px 18px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: 0.04em;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .brand-sub {
+      color: var(--muted);
+      font-size: 0.75rem;
+      margin-top: 4px;
+    }
+    nav {
+      padding: 12px 10px;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .nav-label {
+      color: var(--muted);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 10px 10px 4px;
+    }
+    .nav-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      color: #cbd5e1;
+      padding: 8px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.86rem;
+      text-align: left;
+      margin-bottom: 2px;
+    }
+    .nav-item:hover { background: var(--panel); color: var(--text); }
+    .nav-item.active {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.3);
+      color: #e0f2fe;
+      font-weight: 600;
+    }
+    .nav-count {
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: #1e293b;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+    .sidebar-foot {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .sidebar-foot a { color: var(--accent); text-decoration: none; }
+    .workspace {
+      margin-left: 232px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 17, 32, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 15;
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .header-left h1 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .toggle-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      padding: 7px 13px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      transition: all 0.12s ease;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); background: var(--panel-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.primary { background: var(--accent-dark); border-color: #0369a1; font-weight: 500; }
+    button.primary:hover:not(:disabled) { background: #0369a1; border-color: var(--accent); }
+    button.danger { background: rgba(127, 29, 29, 0.7); border-color: #991b1b; color: #fecaca; }
+    button.danger:hover:not(:disabled) { background: #991b1b; }
+    button.mini { padding: 3px 8px; font-size: 0.75rem; }
+    main { padding: 24px 28px 60px; max-width: 1260px; width: 100%; }
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-val { font-size: 1.45rem; font-weight: 700; margin-top: 6px; }
+    .kpi-sub { color: var(--muted); font-size: 0.76rem; margin-top: 3px; }
+    .hero-banner {
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.16), rgba(15, 23, 42, 0.9));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .hero-banner h3 { margin: 0 0 4px; font-size: 0.96rem; }
+    .hero-banner p { margin: 0; font-size: 0.83rem; color: var(--muted); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .card h2 { margin: 0; font-size: 0.96rem; font-weight: 600; color: #e2e8f0; }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 600;
+    }
+    .badge.ready { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+    .badge.starting { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .badge.degraded, .badge.failed { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .badge.muted { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+    .kv { display: grid; grid-template-columns: 155px 1fr; gap: 7px 12px; font-size: 0.86rem; }
+    .kv .k { color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { color: var(--muted); font-weight: 500; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .empty { color: var(--muted); font-size: 0.84rem; padding: 8px 0; }
+    .inline-form { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+    input, select {
+      background: var(--input);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 0.84rem;
+      flex: 1;
+      min-width: 150px;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .view { display: none; }
+    .view.active { display: block; }
+    .copy-wrap { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    #toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: #1e293b;
+      border: 1px solid var(--accent);
+      padding: 11px 16px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      display: none;
+      z-index: 50;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    }
+    #toast.err { border-color: var(--err); color: #fecaca; }
+    #toast.ok { border-color: var(--ok); color: #dcfce7; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 22px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .modal h3 { margin: 0 0 8px; font-size: 1rem; }
+    .modal p { margin: 0 0 14px; font-size: 0.86rem; color: var(--muted); }
+    .modal-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.83rem;
+      color: #fca5a5;
+      margin-bottom: 16px;
+    }
+    .modal-check input { flex: 0; min-width: auto; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <div class="brand-title"><span class="brand-dot"></span>RAIOS CLOUD</div>
+      <div class="brand-sub">Local Developer Cloud Runtime</div>
+    </div>
+    <nav>
+      <div class="nav-label">Platform</div>
+      <button class="nav-item active" data-view="overview" onclick="switchView('overview')">
+        <span>Overview</span><span id="nav-health" class="badge muted">...</span>
+      </button>
+      <button class="nav-item" data-view="operations" onclick="switchView('operations')">
+        <span>Operations</span><span id="cnt-ops" class="nav-count">0</span>
+      </button>
+
+      <div class="nav-label">Compute</div>
+      <button class="nav-item" data-view="apps" onclick="switchView('apps')">
+        <span>Applications</span><span id="cnt-apps" class="nav-count">0</span>
+      </button>
+      <button class="nav-item" data-view="instances" onclick="switchView('instances')">
+        <span>Instances (VM)</span><span id="cnt-inst" class="nav-count">0</span>
+      </button>
+      <button class="nav-item" data-view="jobs" onclick="switchView('jobs')">
+        <span>Jobs &amp; CronJobs</span><span id="cnt-jobs" class="nav-count">0</span>
+      </button>
+      <button class="nav-item" data-view="functions" onclick="switchView('functions')">
+        <span>Functions (Floci)</span><span id="cnt-fns" class="nav-count">0</span>
+      </button>
+
+      <div class="nav-label">Core Services</div>
+      <button class="nav-item" data-view="databases" onclick="switchView('databases')">
+        <span>PostgreSQL DBs</span><span id="cnt-dbs" class="nav-count">0</span>
+      </button>
+      <button class="nav-item" data-view="docdbs" onclick="switchView('docdbs')">
+        <span>Document DBs (FerretDB)</span><span id="cnt-docdbs" class="nav-count">0</span>
+      </button>
+      <button class="nav-item" data-view="queues" onclick="switchView('queues')">
+        <span>Redis Queues</span><span id="cnt-queues" class="nav-count">0</span>
+      </button>
+      <button class="nav-item" data-view="storage" onclick="switchView('storage')">
+        <span>Storage &amp; Volumes</span><span id="cnt-storage" class="nav-count">0</span>
+      </button>
+
+      <div class="nav-label">Compatibility</div>
+      <button class="nav-item" data-view="aws" onclick="switchView('aws')">
+        <span>AWS / Floci</span><span id="nav-aws" class="badge muted">...</span>
+      </button>
+      <button class="nav-item" data-view="multicloud" onclick="switchView('multicloud')">
+        <span>GCP &amp; Azure</span><span id="nav-mc" class="badge muted">...</span>
+      </button>
+
+      <div class="nav-label">AI &amp; Observability</div>
+      <button class="nav-item" data-view="ai" onclick="switchView('ai')">
+        <span>Intelligence (AI)</span><span id="nav-ai" class="badge muted">...</span>
+      </button>
+      <button class="nav-item" data-view="logs" onclick="switchView('logs')">
+        <span>Live Logs</span><span class="nav-count">CLI</span>
+      </button>
+    </nav>
+    <div class="sidebar-foot">
+      Control Plane API: <a href="/docs" target="_blank">/docs ↗</a>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header>
+      <div class="header-left">
+        <h1 id="page-title">Overview</h1>
+        <span id="header-region" class="badge muted">Loading</span>
+      </div>
+      <div class="header-actions">
+        <label class="toggle-pill">
+          <input type="checkbox" id="auto-refresh" onchange="toggleAutoRefresh()" />
+          Auto-refresh (10s)
+        </label>
+        <button class="primary" id="refresh-btn" onclick="refreshAll()">Refresh</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- OVERVIEW -->
+      <div id="view-overview" class="view active">
+        <div class="kpi-row">
+          <div class="kpi">
+            <div class="kpi-label">Cluster</div>
+            <div class="kpi-val" id="kpi-cluster">...</div>
+            <div class="kpi-sub" id="kpi-k8s-ver">Kubernetes</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Applications</div>
+            <div class="kpi-val" id="kpi-apps">0</div>
+            <div class="kpi-sub">Deployments</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Databases</div>
+            <div class="kpi-val" id="kpi-dbs">0</div>
+            <div class="kpi-sub">PostgreSQL (PVC)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Queues</div>
+            <div class="kpi-val" id="kpi-queues">0</div>
+            <div class="kpi-sub">Redis (PVC)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Buckets / Vols</div>
+            <div class="kpi-val" id="kpi-storage">0</div>
+            <div class="kpi-sub">Silo S3 + PVCs</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">AWS Gateway</div>
+            <div class="kpi-val" id="kpi-aws">...</div>
+            <div class="kpi-sub">Floci + RDS Proxy</div>
+          </div>
+        </div>
+
+        <div id="synthetic-banner" class="hero-banner" style="display:none;">
+          <div>
+            <h3>Reference Stack: Synthetic Bank</h3>
+            <p>Deploy PostgreSQL + Redis + Silo S3 + Bank API + Reconciliation CronJob in one click.</p>
+          </div>
+          <button class="primary" onclick="quickDeploySyntheticBank(this)">Deploy Synthetic Bank</button>
+        </div>
+
+        <div class="grid">
+          <section class="card">
+            <div class="card-header">
+              <h2>Region &amp; Runtime</h2>
+              <span id="region-badge" class="badge muted">Loading</span>
+            </div>
+            <div id="region-kv" class="kv"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-header"><h2>Kubernetes Nodes</h2></div>
+            <div id="nodes-list" class="empty">Loading...</div>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="card-header"><h2>Recent Control-Plane Operations</h2></div>
+          <div id="ops-preview" class="empty">No operations recorded yet.</div>
+        </section>
+      </div>
+
+      <!-- APPLICATIONS -->
+      <div id="view-apps" class="view">
+        <section class="card" style="margin-bottom:18px;">
+          <div class="card-header"><h2>Applications &amp; Custom Containers</h2></div>
+          <div id="apps-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <select id="app-name">
+              <option value="hello">hello (catalog)</option>
+              <option value="synthetic-bank">synthetic-bank (catalog bundle)</option>
+            </select>
+            <button class="primary" onclick="deployApp(this)">Deploy Catalog App</button>
+          </div>
+          <div class="inline-form" style="margin-top:10px;padding-top:12px;border-top:1px solid var(--border);">
+            <input id="custom-app-name" placeholder="App name (e.g. web-api)" />
+            <input id="custom-app-image" placeholder="Container image (e.g. nginx:alpine)" />
+            <input id="custom-app-port" value="80" style="max-width:90px;" />
+            <button class="primary" onclick="deployCustomApp(this)">Deploy Container</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- VM-STYLE INSTANCES -->
+      <div id="view-instances" class="view">
+        <section class="card">
+          <div class="card-header"><h2>VM-Style Compute Instances (Persistent /workspace)</h2></div>
+          <div id="instances-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <input id="inst-name" placeholder="Instance name (e.g. devbox)" />
+            <select id="inst-os" style="max-width:160px;">
+              <option value="ubuntu">ubuntu:24.04</option>
+              <option value="amazonlinux">amazonlinux:2023</option>
+              <option value="alpine">alpine:3.20</option>
+              <option value="debian">debian:bookworm</option>
+            </select>
+            <select id="inst-size" style="max-width:120px;">
+              <option value="small">small</option>
+              <option value="medium">medium</option>
+              <option value="large">large</option>
+            </select>
+            <input id="inst-disk" value="2Gi" style="max-width:90px;" />
+            <button class="primary" onclick="createInstance(this)">Launch Instance</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- DATABASES -->
+      <div id="view-databases" class="view">
+        <section class="card">
+          <div class="card-header"><h2>PostgreSQL Databases</h2></div>
+          <div id="dbs-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <input id="db-name" placeholder="Database name (e.g. bank, ledger)" />
+            <input id="db-size" value="1Gi" style="max-width: 110px;" />
+            <button class="primary" onclick="createDb(this)">Create Database</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- DOCUMENT DATABASES (FERRETDB) -->
+      <div id="view-docdbs" class="view">
+        <section class="card">
+          <div class="card-header"><h2>Document Databases (FerretDB v2 &bull; MongoDB-Compatible)</h2></div>
+          <div id="docdbs-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <input id="docdb-name" placeholder="Document DB name (e.g. catalog, profiles)" />
+            <input id="docdb-size" value="1Gi" style="max-width: 110px;" />
+            <button class="primary" onclick="createDocDb(this)">Create Document DB</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- QUEUES -->
+      <div id="view-queues" class="view">
+        <section class="card">
+          <div class="card-header"><h2>Redis Queues</h2></div>
+          <div id="queues-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <input id="queue-name" placeholder="Queue name (e.g. transactions)" />
+            <button class="primary" onclick="createQueue(this)">Create Queue</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- STORAGE -->
+      <div id="view-storage" class="view">
+        <section class="card">
+          <div class="card-header">
+            <h2>Object Storage (Silo / MinIO S3) &amp; Volumes</h2>
+            <span id="storage-badge" class="badge muted">Loading</span>
+          </div>
+          <div id="storage-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <input id="bucket-name" placeholder="Bucket name (e.g. statements)" />
+            <button class="primary" onclick="createBucket(this)">Create Bucket</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- JOBS -->
+      <div id="view-jobs" class="view">
+        <section class="card">
+          <div class="card-header"><h2>Jobs &amp; CronJobs</h2></div>
+          <div id="jobs-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <input id="job-name" placeholder="Job name (e.g. reconciliation)" />
+            <input id="job-cron" placeholder="Optional cron (e.g. 0 1 * * *)" />
+            <button class="primary" onclick="createJob(this)">Create Job</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- FUNCTIONS -->
+      <div id="view-functions" class="view">
+        <section class="card">
+          <div class="card-header"><h2>Functions (Floci Lambda)</h2></div>
+          <div id="fns-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <input id="fn-name" placeholder="Function name (e.g. process-transfer)" />
+            <button class="primary" onclick="deployFn(this)">Deploy Function</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- AWS / FLOCI -->
+      <div id="view-aws" class="view">
+        <section class="card">
+          <div class="card-header">
+            <h2>AWS Compatibility (Floci + RAIOS Gateway)</h2>
+            <span id="aws-badge" class="badge muted">Loading</span>
+          </div>
+          <div id="aws-kv" class="kv"></div>
+          <div class="inline-form">
+            <button class="primary" onclick="enableAws(this)">Enable Floci</button>
+            <button class="danger" onclick="openConfirmModal('/aws', 'Floci AWS compatibility', true)">Disable Floci</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- OPERATIONS -->
+      <div id="view-operations" class="view">
+        <section class="card">
+          <div class="card-header"><h2>Control-Plane Operations Audit</h2></div>
+          <div id="ops-list" class="empty">No operations recorded yet.</div>
+        </section>
+      </div>
+
+      <!-- MULTI-CLOUD (GCP & AZURE) -->
+      <div id="view-multicloud" class="view">
+        <div class="grid">
+          <section class="card">
+            <div class="card-header">
+              <h2>Google Cloud (floci-gcp)</h2>
+              <span id="gcp-badge" class="badge muted">Loading</span>
+            </div>
+            <div id="gcp-kv" class="kv"></div>
+            <div class="inline-form">
+              <button class="primary" onclick="enableCloud('gcp', this)">Enable GCP</button>
+              <button class="danger" onclick="openConfirmModal('/multicloud/gcp', 'GCP emulator (floci-gcp)', true)">Disable GCP</button>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-header">
+              <h2>Microsoft Azure (floci-az)</h2>
+              <span id="azure-badge" class="badge muted">Loading</span>
+            </div>
+            <div id="azure-kv" class="kv"></div>
+            <div class="inline-form">
+              <button class="primary" onclick="enableCloud('azure', this)">Enable Azure</button>
+              <button class="danger" onclick="openConfirmModal('/multicloud/azure', 'Azure emulator (floci-az)', true)">Disable Azure</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- INTELLIGENCE (AI) -->
+      <div id="view-ai" class="view">
+        <section class="card">
+          <div class="card-header">
+            <h2>RAIOS Intelligence (Docker Model Runner)</h2>
+            <span id="ai-badge" class="badge muted">Loading</span>
+          </div>
+          <div id="ai-kv" class="kv"></div>
+          <div class="inline-form">
+            <button class="primary" onclick="enableAi(this)">Enable Intelligence</button>
+            <input id="ai-model-name" placeholder="Model to pull (e.g. ai/smollm2)" />
+            <button onclick="pullAiModel(this)">Pull Model</button>
+            <button class="danger" onclick="openConfirmModal('/ai', 'RAIOS Intelligence (Docker Model Runner)', false)">Disable</button>
+          </div>
+          <div id="ai-models-list" class="empty" style="margin-top:14px;"></div>
+        </section>
+      </div>
+
+      <!-- LIVE LOGS -->
+      <div id="view-logs" class="view">
+        <section class="card">
+          <div class="card-header"><h2>Unified Workload Logs</h2></div>
+          <div class="inline-form" style="margin-top:0;margin-bottom:14px;">
+            <input id="log-target" placeholder="Workload name (e.g. synthetic-bank, bank, transactions, raios-floci, raios-ai)" />
+            <input id="log-tail" value="100" style="max-width:90px;" />
+            <button class="primary" onclick="fetchLogs(this)">Fetch Logs</button>
+          </div>
+          <pre id="logs-output" class="mono" style="background:#050914;border:1px solid var(--border);border-radius:8px;padding:14px;max-height:460px;overflow:auto;white-space:pre-wrap;color:#cbd5e1;">Enter a workload name above and click Fetch Logs.</pre>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Diagnosis Modal -->
+  <div id="diagnose-modal" class="modal-backdrop">
+    <div class="modal" style="max-width: 580px;">
+      <div class="card-header" style="margin-bottom:10px;">
+        <h3 id="diag-title" style="margin:0;">Workload Diagnosis</h3>
+        <span id="diag-health" class="badge muted">Loading</span>
+      </div>
+      <div id="diag-body" style="font-size:0.85rem;max-height:380px;overflow:auto;"></div>
+      <div class="modal-actions" style="margin-top:16px;">
+        <button class="primary" onclick="closeDiagnoseModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="modal-backdrop">
+    <div class="modal">
+      <h3>Confirm destructive action</h3>
+      <p id="confirm-text"></p>
+      <label id="confirm-wipe-wrap" class="modal-check" style="display:none;">
+        <input type="checkbox" id="confirm-wipe-data" />
+        Also delete persistent storage (PVCs &amp; data)
+      </label>
+      <div class="modal-actions">
+        <button onclick="closeConfirmModal()">Cancel</button>
+        <button class="danger" id="confirm-ok-btn" onclick="executeConfirmedDelete()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const VIEW_TITLES = {
+      overview: 'Overview',
+      apps: 'Applications & Custom Containers',
+      instances: 'VM-Style Compute Instances',
+      databases: 'PostgreSQL Databases',
+      queues: 'Redis Queues',
+      storage: 'Object Storage & Volumes',
+      jobs: 'Jobs & CronJobs',
+      functions: 'Functions (Floci Lambda)',
+      aws: 'AWS Compatibility (Floci)',
+      docdbs: 'Document Databases (FerretDB)',
+      multicloud: 'Multi-Cloud (GCP & Azure)',
+      ai: 'RAIOS Intelligence (Local AI)',
+      logs: 'Unified Workload Logs',
+      operations: 'Control-Plane Operations',
+    };
+
+    let autoTimer = null;
+    let pendingDelete = null;
+
+    function switchView(name) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      const el = document.getElementById(`view-${name}`);
+      if (el) el.classList.add('active');
+      const btn = document.querySelector(`.nav-item[data-view="${name}"]`);
+      if (btn) btn.classList.add('active');
+      document.getElementById('page-title').textContent = VIEW_TITLES[name] || 'RAIOS';
+    }
+
+    function badgeClass(state) {
+      const s = (state || '').toLowerCase();
+      if (s === 'ready' || s === 'bound' || s === 'running' || s === 'available') return 'ready';
+      if (s === 'starting' || s === 'created' || s === 'pending') return 'starting';
+      if (s === 'degraded' || s === 'failed') return 'degraded';
+      return 'muted';
+    }
+
+    function badge(state) {
+      return `<span class="badge ${badgeClass(state)}">${state || 'Unknown'}</span>`;
+    }
+
+    function copyText(text) {
+      navigator.clipboard.writeText(text).then(
+        () => notify(`Copied: ${text}`, 'ok'),
+        () => notify('Copy failed', 'err')
+      );
+    }
+
+    function endpointHtml(url) {
+      if (!url) return '-';
+      const safe = url.replace(/'/g, "\\'");
+      return `<span class="copy-wrap"><span class="mono">${url}</span><button class="mini" onclick="copyText('${safe}')">Copy</button></span>`;
+    }
+
+    function notify(msg, kind = '') {
+      const el = document.getElementById('toast');
+      el.className = kind;
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 3600);
+    }
+
+    function openConfirmModal(url, label, supportsDeleteData = false) {
+      pendingDelete = { url, label, supportsDeleteData };
+      document.getElementById('confirm-text').textContent = `Delete ${label}?`;
+      const wipeWrap = document.getElementById('confirm-wipe-wrap');
+      const wipeBox = document.getElementById('confirm-wipe-data');
+      wipeBox.checked = false;
+      wipeWrap.style.display = supportsDeleteData ? 'flex' : 'none';
+      document.getElementById('confirm-modal').classList.add('open');
+    }
+
+    function closeConfirmModal() {
+      pendingDelete = null;
+      document.getElementById('confirm-modal').classList.remove('open');
+    }
+
+    function closeDiagnoseModal() {
+      document.getElementById('diagnose-modal').classList.remove('open');
+    }
+
+    async function openDiagnoseModal(name) {
+      document.getElementById('diag-title').textContent = `Diagnosis: ${name}`;
+      const hBadge = document.getElementById('diag-health');
+      hBadge.className = 'badge starting';
+      hBadge.textContent = 'Analyzing...';
+      document.getElementById('diag-body').innerHTML = '<div class="empty">Collecting Kubernetes pods, events, logs, and Docker Model Runner summary...</div>';
+      document.getElementById('diagnose-modal').classList.add('open');
+
+      try {
+        const rep = await api(`/diagnose/${encodeURIComponent(name)}`);
+        const healthState = rep.health === 'Healthy' ? 'ready' : (rep.health === 'Missing' ? 'failed' : 'degraded');
+        hBadge.className = `badge ${healthState}`;
+        hBadge.textContent = rep.health;
+
+        const findings = (rep.findings || []).map(f => `<li>${f}</li>`).join('');
+        const suggestions = (rep.suggestions || []).length
+          ? `<div style="margin-top:12px;"><strong style="color:#e2e8f0;">Recommended Next Steps</strong><ul style="margin:6px 0 0 18px;color:var(--accent);">${rep.suggestions.map(s => `<li class="mono">${s}</li>`).join('')}</ul></div>`
+          : '';
+        const aiBlock = rep.ai_summary
+          ? `<div style="margin-top:12px;padding:10px 12px;background:#0b1222;border:1px solid rgba(56,189,248,0.35);border-radius:8px;"><strong style="color:#38bdf8;">RAIOS Intelligence (Docker Model Runner)</strong><p style="margin:6px 0 0;color:#e2e8f0;">${rep.ai_summary}</p></div>`
+          : '';
+
+        document.getElementById('diag-body').innerHTML = `
+          <div><strong style="color:#e2e8f0;">Deterministic Kubernetes Findings</strong><ul style="margin:6px 0 0 18px;color:var(--muted);">${findings}</ul></div>
+          ${suggestions}
+          ${aiBlock}
+        `;
+      } catch (err) {
+        hBadge.className = 'badge failed';
+        hBadge.textContent = 'Error';
+        document.getElementById('diag-body').innerHTML = `<div class="empty">Diagnosis failed: ${err.message}</div>`;
+      }
+    }
+
+    async function executeConfirmedDelete() {
+      if (!pendingDelete) return;
+      const btn = document.getElementById('confirm-ok-btn');
+      btn.disabled = true;
+      try {
+        let targetUrl = pendingDelete.url;
+        if (pendingDelete.supportsDeleteData && document.getElementById('confirm-wipe-data').checked) {
+          targetUrl += (targetUrl.includes('?') ? '&' : '?') + 'delete_data=true';
+        }
+        await api(targetUrl, { method: 'DELETE' });
+        notify(`Deleted ${pendingDelete.label}`, 'ok');
+        closeConfirmModal();
+        refreshAll();
+      } catch (err) {
+        notify(`Delete failed: ${err.message}`, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function toggleAutoRefresh() {
+      const enabled = document.getElementById('auto-refresh').checked;
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+      if (enabled) { autoTimer = setInterval(refreshAll, 10000); }
+    }
+
+    async function api(path, options = {}) {
+      const res = await fetch(path, {
+        headers: { 'Content-Type': 'application/json' },
+        ...options,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+      return data;
+    }
+
+    async function withBusy(btn, fn) {
+      if (btn) btn.disabled = true;
+      try { await fn(); } finally { if (btn) btn.disabled = false; }
+    }
+
+    async function refreshAll() {
+      const refreshBtn = document.getElementById('refresh-btn');
+      refreshBtn.disabled = true;
+      try {
+        const [overview, aws, mc, ai, apps, instances, dbs, docdbs, queues, jobs, fns, storage, ops] = await Promise.all([
+          api('/platform/overview'),
+          api('/aws/status'),
+          api('/multicloud/status'),
+          api('/ai/status'),
+          api('/apps'),
+          api('/instances'),
+          api('/databases'),
+          api('/docdbs'),
+          api('/queues'),
+          api('/jobs'),
+          api('/functions'),
+          api('/storage'),
+          api('/operations'),
+        ]);
+
+        const k8s = overview.kubernetes || {};
+        const clusterState = k8s.ready ? 'Ready' : 'Degraded';
+        document.getElementById('header-region').className = `badge ${badgeClass(clusterState)}`;
+        document.getElementById('header-region').textContent = `${overview.region.name} • ${clusterState}`;
+        document.getElementById('nav-health').className = `badge ${badgeClass(clusterState)}`;
+        document.getElementById('nav-health').textContent = clusterState;
+
+        document.getElementById('kpi-cluster').textContent = clusterState;
+        document.getElementById('kpi-k8s-ver').textContent = k8s.version || 'Kubernetes';
+        document.getElementById('kpi-apps').textContent = apps.length;
+        document.getElementById('kpi-dbs').textContent = dbs.length;
+        document.getElementById('kpi-queues').textContent = queues.length;
+        const bucketCount = ((storage.object_store || {}).buckets || []).length;
+        const volCount = (storage.volumes || []).length;
+        document.getElementById('kpi-storage').textContent = `${bucketCount} / ${volCount}`;
+        document.getElementById('kpi-aws').textContent = aws.state;
+
+        document.getElementById('cnt-apps').textContent = apps.length;
+        document.getElementById('cnt-inst').textContent = instances.length;
+        document.getElementById('cnt-dbs').textContent = dbs.length;
+        document.getElementById('cnt-docdbs').textContent = docdbs.length;
+        document.getElementById('cnt-queues').textContent = queues.length;
+        document.getElementById('cnt-jobs').textContent = jobs.length;
+        document.getElementById('cnt-fns').textContent = fns.length;
+        document.getElementById('cnt-storage').textContent = bucketCount + volCount;
+        document.getElementById('cnt-ops').textContent = ops.length;
+        document.getElementById('nav-aws').className = `badge ${badgeClass(aws.state)}`;
+        document.getElementById('nav-aws').textContent = aws.state;
+
+        const gcp = mc.gcp || { state: 'Disabled' };
+        const az = mc.azure || { state: 'Disabled' };
+        const mcReadyCount = [gcp, az].filter(c => (c.state || '').toLowerCase() === 'ready').length;
+        document.getElementById('nav-mc').className = `badge ${mcReadyCount > 0 ? 'ready' : 'muted'}`;
+        document.getElementById('nav-mc').textContent = `${mcReadyCount}/2`;
+
+        document.getElementById('nav-ai').className = `badge ${badgeClass(ai.state)}`;
+        document.getElementById('nav-ai').textContent = ai.state;
+
+        document.getElementById('gcp-badge').className = `badge ${badgeClass(gcp.state)}`;
+        document.getElementById('gcp-badge').textContent = gcp.state;
+        document.getElementById('gcp-kv').innerHTML = `
+          <div class="k">Image</div><div class="mono">${gcp.image || '-'}</div>
+          <div class="k">Endpoint</div><div>${endpointHtml(gcp.endpoint)}</div>
+          <div class="k">Services</div><div>${gcp.services || '-'}</div>
+        `;
+
+        document.getElementById('azure-badge').className = `badge ${badgeClass(az.state)}`;
+        document.getElementById('azure-badge').textContent = az.state;
+        document.getElementById('azure-kv').innerHTML = `
+          <div class="k">Image</div><div class="mono">${az.image || '-'}</div>
+          <div class="k">Endpoint</div><div>${endpointHtml(az.endpoint)}</div>
+          <div class="k">Services</div><div>${az.services || '-'}</div>
+        `;
+
+        document.getElementById('ai-badge').className = `badge ${badgeClass(ai.state)}`;
+        document.getElementById('ai-badge').textContent = ai.state;
+        document.getElementById('ai-kv').innerHTML = `
+          <div class="k">Engine</div><div class="mono">${ai.image || 'Docker Desktop Native Model Runner'}</div>
+          <div class="k">Host OpenAI API</div><div>${endpointHtml(ai.endpoint)}</div>
+          <div class="k">Cluster OpenAI API</div><div>${endpointHtml(ai.cluster_endpoint)}</div>
+          <div class="k">Cached Models</div><div>${(ai.models || []).length}</div>
+        `;
+        document.getElementById('ai-models-list').innerHTML = (ai.models || []).length
+          ? `<table><tr><th>Loaded Model</th></tr>${ai.models.map(m => `<tr><td class="mono">${m}</td></tr>`).join('')}</table>`
+          : '<div class="empty">No models pulled yet. Try pulling <code>ai/smollm2</code>.</div>';
+
+        const hasBank = apps.some(a => a.name === 'synthetic-bank');
+        document.getElementById('synthetic-banner').style.display = hasBank ? 'none' : 'flex';
+
+        const regBadge = document.getElementById('region-badge');
+        regBadge.className = `badge ${badgeClass(clusterState)}`;
+        regBadge.textContent = clusterState;
+        document.getElementById('region-kv').innerHTML = `
+          <div class="k">Region</div><div>${overview.region.name} (${overview.region.provider})</div>
+          <div class="k">Runtime</div><div>${overview.runtime.engine}</div>
+          <div class="k">Context</div><div class="mono">${k8s.context}</div>
+          <div class="k">Kubernetes</div><div class="mono">${k8s.version || 'Unavailable'}</div>
+          <div class="k">StorageClass</div><div class="mono">${k8s.default_storage_class || 'None'}</div>
+          <div class="k">Namespaces</div><div class="mono">${k8s.system_namespace}, ${k8s.workloads_namespace}</div>
+        `;
+
+        const nodes = k8s.nodes || [];
+        document.getElementById('nodes-list').innerHTML = nodes.length
+          ? `<table><tr><th>Node</th><th>Kubelet</th><th>State</th></tr>${nodes.map(n =>
+              `<tr><td class="mono">${n.name}</td><td class="mono">${n.version || '-'}</td><td>${badge(n.state)}</td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No Kubernetes nodes detected.</div>';
+
+        document.getElementById('apps-list').innerHTML = apps.length
+          ? `<table><tr><th>Name</th><th>Replicas</th><th>State</th><th></th></tr>${apps.map(a =>
+              `<tr><td class="mono">${a.name}</td><td>${a.ready_replicas}/${a.replicas}</td><td>${badge(a.state)}</td>
+               <td style="white-space:nowrap;">
+                 <button class="mini" onclick="openDiagnoseModal('${a.name}')">Diagnose</button>
+                 <button class="danger mini" onclick="openConfirmModal('/apps/${a.name}', 'application ${a.name}')">Delete</button>
+               </td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No applications deployed.</div>';
+
+        document.getElementById('instances-list').innerHTML = instances.length
+          ? `<table><tr><th>Name</th><th>OS</th><th>Size</th><th>State</th><th></th></tr>${instances.map(i =>
+              `<tr><td class="mono">${i.name}</td><td class="mono">${i.os}</td><td>${i.size}</td><td>${badge(i.state)}</td>
+               <td style="white-space:nowrap;">
+                 <button class="mini" onclick="toggleInstance('${i.name}', '${i.state === 'Stopped' ? 'start' : 'stop'}')">${i.state === 'Stopped' ? 'Start' : 'Stop'}</button>
+                 <button class="mini" onclick="openDiagnoseModal('raios-vm-${i.name}')">Diagnose</button>
+                 <button class="danger mini" onclick="openConfirmModal('/instances/${i.name}', 'instance ${i.name}', true)">Delete</button>
+               </td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No VM-style compute instances running.</div>';
+
+        document.getElementById('dbs-list').innerHTML = dbs.length
+          ? `<table><tr><th>Name</th><th>Endpoint</th><th>State</th><th></th></tr>${dbs.map(d =>
+              `<tr><td class="mono">${d.name}</td><td>${endpointHtml(d.endpoint)}</td><td>${badge(d.state)}</td>
+               <td style="white-space:nowrap;">
+                 <button class="mini" onclick="openDiagnoseModal('${d.name}')">Diagnose</button>
+                 <button class="danger mini" onclick="openConfirmModal('/databases/${d.name}', 'database ${d.name}', true)">Delete</button>
+               </td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No PostgreSQL databases.</div>';
+
+        document.getElementById('docdbs-list').innerHTML = docdbs.length
+          ? `<table><tr><th>Name</th><th>Endpoint (MongoDB API)</th><th>State</th><th></th></tr>${docdbs.map(d =>
+              `<tr><td class="mono">${d.name}</td><td>${endpointHtml(d.endpoint)}</td><td>${badge(d.state)}</td>
+               <td style="white-space:nowrap;">
+                 <button class="mini" onclick="openDiagnoseModal('${d.name}')">Diagnose</button>
+                 <button class="danger mini" onclick="openConfirmModal('/docdbs/${d.name}', 'document DB ${d.name}', true)">Delete</button>
+               </td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No FerretDB document databases.</div>';
+
+        document.getElementById('queues-list').innerHTML = queues.length
+          ? `<table><tr><th>Name</th><th>Endpoint</th><th>State</th><th></th></tr>${queues.map(q =>
+              `<tr><td class="mono">${q.name}</td><td>${endpointHtml(q.endpoint)}</td><td>${badge(q.state)}</td>
+               <td style="white-space:nowrap;">
+                 <button class="mini" onclick="openDiagnoseModal('${q.name}')">Diagnose</button>
+                 <button class="danger mini" onclick="openConfirmModal('/queues/${q.name}', 'queue ${q.name}', true)">Delete</button>
+               </td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No Redis queues.</div>';
+
+        document.getElementById('jobs-list').innerHTML = jobs.length
+          ? `<table><tr><th>Name</th><th>Kind</th><th>Schedule</th><th>State</th><th></th></tr>${jobs.map(j =>
+              `<tr><td class="mono">${j.name}</td><td>${j.kind}</td><td class="mono">${j.schedule || 'one-time'}</td><td>${badge(j.state)}</td>
+               <td><button class="danger mini" onclick="openConfirmModal('/jobs/${j.name}', 'job ${j.name}')">Delete</button></td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No Jobs or CronJobs.</div>';
+
+        document.getElementById('fns-list').innerHTML = fns.length
+          ? `<table><tr><th>Name</th><th>Runtime</th><th>Handler</th><th>State</th><th></th></tr>${fns.map(f =>
+              `<tr><td class="mono">${f.name}</td><td class="mono">${f.runtime || '-'}</td><td class="mono">${f.handler || '-'}</td><td>${badge(f.state)}</td>
+               <td><button class="danger mini" onclick="openConfirmModal('/functions/${f.name}', 'function ${f.name}')">Delete</button></td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No Floci functions deployed.</div>';
+
+        const st = storage.object_store || {};
+        const stBadge = document.getElementById('storage-badge');
+        stBadge.className = `badge ${badgeClass(st.state)}`;
+        stBadge.textContent = st.state || 'Not Deployed';
+        const buckets = st.buckets || [];
+        const vols = storage.volumes || [];
+        document.getElementById('storage-list').innerHTML = `
+          <div style="margin-bottom:12px;">S3 Endpoint: ${endpointHtml(st.endpoint)}</div>
+          ${buckets.length ? `<table><tr><th>Bucket</th><th></th></tr>${buckets.map(b =>
+            `<tr><td class="mono">${b}</td><td><button class="danger mini" onclick="openConfirmModal('/storage/${b}?force=true', 'bucket ${b}')">Delete</button></td></tr>`
+          ).join('')}</table>` : '<div class="empty">No buckets created.</div>'}
+          ${vols.length ? `<table style="margin-top:12px;"><tr><th>Volume</th><th>Size</th><th>State</th></tr>${vols.map(v =>
+            `<tr><td class="mono">${v.name}</td><td>${v.size || '-'}</td><td>${badge(v.state)}</td></tr>`
+          ).join('')}</table>` : ''}
+        `;
+
+        const awsBadge = document.getElementById('aws-badge');
+        awsBadge.className = `badge ${badgeClass(aws.state)}`;
+        awsBadge.textContent = aws.state;
+        document.getElementById('aws-kv').innerHTML = `
+          <div class="k">Engine</div><div>Floci (${aws.image})</div>
+          <div class="k">Cluster Endpoint</div><div>${endpointHtml(aws.endpoint)}</div>
+          <div class="k">Local Gateway</div><div>${endpointHtml('http://127.0.0.1:4566')}</div>
+          <div class="k">RDS Interception</div><div>Enabled (creates Kubernetes PostgreSQL via RuntimeProvider)</div>
+        `;
+
+        const opsHtml = ops.length
+          ? `<table><tr><th>Action</th><th>Resource</th><th>State</th><th>Message</th></tr>${ops.map(o =>
+              `<tr><td>${o.action}</td><td class="mono">${o.resource_type}/${o.resource_name}</td><td>${badge(o.state)}</td><td>${o.message}</td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No recent operations recorded.</div>';
+        document.getElementById('ops-list').innerHTML = opsHtml;
+        document.getElementById('ops-preview').innerHTML = opsHtml;
+      } catch (err) {
+        notify(`Refresh error: ${err.message}`, 'err');
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
+    async function quickDeploySyntheticBank(btn) {
+      await withBusy(btn, async () => {
+        try {
+          await api('/apps', { method: 'POST', body: JSON.stringify({ name: 'synthetic-bank', wait: false }) });
+          notify("Deploying 'synthetic-bank' stack...", 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function deployApp(btn) {
+      const name = document.getElementById('app-name').value;
+      await withBusy(btn, async () => {
+        try {
+          await api('/apps', { method: 'POST', body: JSON.stringify({ name, wait: false }) });
+          notify(`Deploying application '${name}'`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function deployCustomApp(btn) {
+      const name = document.getElementById('custom-app-name').value.trim();
+      const image = document.getElementById('custom-app-image').value.trim();
+      const port = parseInt(document.getElementById('custom-app-port').value.trim() || '80', 10);
+      if (!name || !image) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/apps', { method: 'POST', body: JSON.stringify({ name, image, port, wait: false }) });
+          document.getElementById('custom-app-name').value = '';
+          document.getElementById('custom-app-image').value = '';
+          notify(`Deploying container '${name}' (${image})`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function createInstance(btn) {
+      const name = document.getElementById('inst-name').value.trim();
+      const os_name = document.getElementById('inst-os').value;
+      const size = document.getElementById('inst-size').value;
+      const disk = document.getElementById('inst-disk').value.trim() || '2Gi';
+      if (!name) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/instances', { method: 'POST', body: JSON.stringify({ name, os_name, size, disk, wait: false }) });
+          document.getElementById('inst-name').value = '';
+          notify(`Launching instance '${name}' (${os_name})`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function toggleInstance(name, action) {
+      try {
+        await api(`/instances/${encodeURIComponent(name)}/${action}`, { method: 'POST' });
+        notify(`${action === 'start' ? 'Starting' : 'Stopping'} instance '${name}'`, 'ok');
+        refreshAll();
+      } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+    }
+
+    async function createDb(btn) {
+      const name = document.getElementById('db-name').value.trim();
+      const size = document.getElementById('db-size').value.trim() || '1Gi';
+      if (!name) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/databases', { method: 'POST', body: JSON.stringify({ name, size, wait: false }) });
+          document.getElementById('db-name').value = '';
+          notify(`Created database '${name}'`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function createDocDb(btn) {
+      const name = document.getElementById('docdb-name').value.trim();
+      const size = document.getElementById('docdb-size').value.trim() || '1Gi';
+      if (!name) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/docdbs', { method: 'POST', body: JSON.stringify({ name, size, wait: false }) });
+          document.getElementById('docdb-name').value = '';
+          notify(`Created FerretDB document DB '${name}'`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function createQueue(btn) {
+      const name = document.getElementById('queue-name').value.trim();
+      if (!name) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/queues', { method: 'POST', body: JSON.stringify({ name, wait: false }) });
+          document.getElementById('queue-name').value = '';
+          notify(`Created queue '${name}'`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function createJob(btn) {
+      const name = document.getElementById('job-name').value.trim();
+      const cron = document.getElementById('job-cron').value.trim() || null;
+      if (!name) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/jobs', { method: 'POST', body: JSON.stringify({ name, cron }) });
+          document.getElementById('job-name').value = '';
+          document.getElementById('job-cron').value = '';
+          notify(`Created ${cron ? 'CronJob' : 'Job'} '${name}'`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function deployFn(btn) {
+      const name = document.getElementById('fn-name').value.trim();
+      if (!name) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/functions', { method: 'POST', body: JSON.stringify({ name }) });
+          document.getElementById('fn-name').value = '';
+          notify(`Deployed function '${name}'`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function createBucket(btn) {
+      const bucket = document.getElementById('bucket-name').value.trim();
+      if (!bucket) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/storage', { method: 'POST', body: JSON.stringify({ bucket, wait: false }) });
+          document.getElementById('bucket-name').value = '';
+          notify(`Created bucket '${bucket}'`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function enableAws(btn) {
+      await withBusy(btn, async () => {
+        try {
+          await api('/aws/enable', { method: 'POST' });
+          notify('Floci AWS compatibility enabled', 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function enableCloud(cloud, btn) {
+      await withBusy(btn, async () => {
+        try {
+          await api(`/multicloud/${cloud}/enable`, { method: 'POST' });
+          notify(`${cloud.toUpperCase()} compatibility enabled`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function enableAi(btn) {
+      await withBusy(btn, async () => {
+        try {
+          await api('/ai/enable', { method: 'POST' });
+          notify('RAIOS Intelligence (Ollama) enabled', 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function pullAiModel(btn) {
+      const model = document.getElementById('ai-model-name').value.trim();
+      if (!model) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/ai/pull', { method: 'POST', body: JSON.stringify({ model }) });
+          document.getElementById('ai-model-name').value = '';
+          notify(`Pulled model '${model}'`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function fetchLogs(btn) {
+      const target = document.getElementById('log-target').value.trim();
+      const tail = document.getElementById('log-tail').value.trim() || '100';
+      if (!target) return;
+      await withBusy(btn, async () => {
+        try {
+          const data = await api(`/logs/${encodeURIComponent(target)}?tail=${encodeURIComponent(tail)}`);
+          document.getElementById('logs-output').textContent = data.logs || '(no log output)';
+          notify(`Loaded logs for ${data.target}`, 'ok');
+        } catch (err) {
+          document.getElementById('logs-output').textContent = `Error: ${err.message}`;
+          notify(`Logs error: ${err.message}`, 'err');
+        }
+      });
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>

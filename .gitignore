@@ -1,0 +1,25 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python build & bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# RAIOS runtime & local state
+.raios/
+*.db
+*.sqlite
+*.sqlite3
+*.iso
+*.vhdx
+
+# OS / Editor
+.DS_Store
+Thumbs.db

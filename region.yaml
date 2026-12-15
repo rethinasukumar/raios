@@ -1,0 +1,11 @@
+region:
+  name: ap-sg-1
+  provider: docker-desktop
+
+runtime:
+  engine: docker-vmm
+
+kubernetes:
+  context: docker-desktop
+  system_namespace: raios-system
+  workloads_namespace: raios-workloads
