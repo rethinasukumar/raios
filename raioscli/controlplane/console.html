@@ -353,6 +353,9 @@
       <button class="nav-item" data-view="ai" onclick="switchView('ai')">
         <span>Intelligence (AI)</span><span id="nav-ai" class="badge muted">...</span>
       </button>
+      <button class="nav-item" data-view="metrics" onclick="switchView('metrics')">
+        <span>Metrics (CPU/RAM)</span><span id="nav-metrics" class="badge muted">...</span>
+      </button>
       <button class="nav-item" data-view="logs" onclick="switchView('logs')">
         <span>Live Logs</span><span class="nav-count">CLI</span>
       </button>
@@ -369,6 +372,9 @@
         <span id="header-region" class="badge muted">Loading</span>
       </div>
       <div class="header-actions">
+        <button class="mini" title="Resume stopped region workloads (PVCs intact)" onclick="regionAction('start', this)">Start Region</button>
+        <button class="mini" title="Restart all running region workloads (PVCs intact)" onclick="regionAction('restart', this)">Restart</button>
+        <button class="danger mini" title="Hibernate region (scale workloads to 0, preserve all PVCs)" onclick="regionAction('stop', this)">Stop Region</button>
         <label class="toggle-pill">
           <input type="checkbox" id="auto-refresh" onchange="toggleAutoRefresh()" />
           Auto-refresh (10s)
@@ -646,6 +652,43 @@
         </section>
       </div>
 
+      <!-- ULTRA-THIN METRICS -->
+      <div id="view-metrics" class="view">
+        <div class="grid">
+          <section class="card">
+            <div class="card-header">
+              <h2>RAIOS Workloads CPU (millicores)</h2>
+              <span id="metrics-cpu-now" class="badge muted">0m</span>
+            </div>
+            <div id="spark-cpu" style="min-height:92px;"></div>
+          </section>
+          <section class="card">
+            <div class="card-header">
+              <h2>RAIOS Workloads RAM (MiB)</h2>
+              <span id="metrics-mem-now" class="badge muted">0Mi</span>
+            </div>
+            <div id="spark-mem" style="min-height:92px;"></div>
+          </section>
+        </div>
+
+        <section class="card" style="margin-bottom:18px;">
+          <div class="card-header">
+            <h2>Cluster Node Utilization</h2>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span id="metrics-badge" class="badge muted">Loading</span>
+              <button class="primary mini" onclick="enableMetrics(this)">Enable Metrics</button>
+              <button class="danger mini" onclick="openConfirmModal('/metrics', 'metrics-server')">Disable</button>
+            </div>
+          </div>
+          <div id="metrics-nodes" class="empty">Loading...</div>
+        </section>
+
+        <section class="card">
+          <div class="card-header"><h2>Per-Pod CPU &amp; Memory (Sorted by RAM)</h2></div>
+          <div id="metrics-pods" class="empty">Loading...</div>
+        </section>
+      </div>
+
       <!-- LIVE LOGS -->
       <div id="view-logs" class="view">
         <section class="card">
@@ -708,6 +751,7 @@
       snapshots: 'Snapshots & Backups',
       multicloud: 'Multi-Cloud (GCP & Azure)',
       ai: 'RAIOS Intelligence (Local AI)',
+      metrics: 'Ultra-Thin Metrics (CPU & RAM)',
       logs: 'Unified Workload Logs',
       operations: 'Control-Plane Operations',
     };
@@ -856,7 +900,7 @@
       const refreshBtn = document.getElementById('refresh-btn');
       refreshBtn.disabled = true;
       try {
-        const [overview, aws, mc, ai, apps, instances, dbs, docdbs, queues, jobs, fns, storage, snaps, ops] = await Promise.all([
+        const [overview, aws, mc, ai, apps, instances, dbs, docdbs, queues, jobs, fns, storage, snaps, metrics, ops] = await Promise.all([
           api('/platform/overview'),
           api('/aws/status'),
           api('/multicloud/status'),
@@ -869,7 +913,8 @@
           api('/jobs'),
           api('/functions'),
           api('/storage'),
-          api('/snapshots'),
+          api('/snapshots').catch(() => ([])),
+          api('/metrics/live').catch(() => ({ ready: false, nodes: [], pods: [], totals: {}, history: [] })),
           api('/operations'),
         ]);
 
@@ -911,6 +956,36 @@
 
         document.getElementById('nav-ai').className = `badge ${badgeClass(ai.state)}`;
         document.getElementById('nav-ai').textContent = ai.state;
+
+        const mState = metrics.ready ? 'Ready' : 'Off';
+        document.getElementById('nav-metrics').className = `badge ${metrics.ready ? 'ready' : 'muted'}`;
+        document.getElementById('nav-metrics').textContent = mState;
+        document.getElementById('metrics-badge').className = `badge ${metrics.ready ? 'ready' : 'muted'}`;
+        document.getElementById('metrics-badge').textContent = metrics.ready ? 'Ready (~30 MiB)' : 'Disabled';
+
+        const totals = metrics.totals || {};
+        document.getElementById('metrics-cpu-now').className = `badge ${metrics.ready ? 'ready' : 'muted'}`;
+        document.getElementById('metrics-cpu-now').textContent = `${totals.cpu_m || 0}m`;
+        document.getElementById('metrics-mem-now').className = `badge ${metrics.ready ? 'ready' : 'muted'}`;
+        document.getElementById('metrics-mem-now').textContent = `${totals.memory_mi || 0}Mi`;
+
+        const hist = metrics.history || [];
+        document.getElementById('spark-cpu').innerHTML = renderSparkline(hist.map(h => h.cpu_m || 0), '#38bdf8', 'm');
+        document.getElementById('spark-mem').innerHTML = renderSparkline(hist.map(h => h.memory_mi || 0), '#34d399', 'Mi');
+
+        const mNodes = metrics.nodes || [];
+        document.getElementById('metrics-nodes').innerHTML = metrics.ready && mNodes.length
+          ? `<table><tr><th>Node</th><th>CPU</th><th>CPU %</th><th>Memory</th><th>Mem %</th></tr>${mNodes.map(n =>
+              `<tr><td class="mono">${n.name}</td><td class="mono">${n.cpu_raw}</td><td>${n.cpu_pct}%</td><td class="mono">${n.memory_raw}</td><td>${n.memory_pct}%</td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">Metrics server not enabled yet. Click <strong>Enable Metrics</strong> (or run <span class="mono">raios metrics enable</span>) and toggle Auto-refresh.</div>';
+
+        const mPods = metrics.pods || [];
+        document.getElementById('metrics-pods').innerHTML = metrics.ready && mPods.length
+          ? `<table><tr><th>Namespace</th><th>Pod</th><th>CPU</th><th>Memory</th></tr>${mPods.map(p =>
+              `<tr><td class="mono">${p.namespace}</td><td class="mono">${p.name}</td><td class="mono">${p.cpu_raw}</td><td class="mono">${p.memory_raw}</td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No pod metrics available yet.</div>';
 
         document.getElementById('gcp-badge').className = `badge ${badgeClass(gcp.state)}`;
         document.getElementById('gcp-badge').textContent = gcp.state;
@@ -1175,6 +1250,59 @@
           await api('/snapshots', { method: 'POST', body: JSON.stringify(body) });
           document.getElementById('snap-name').value = '';
           notify(`Created snapshot '${raw || 'auto'}'`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    function renderSparkline(values, color, unit) {
+      if (!values.length) {
+        return '<div class="empty">Enable metrics &amp; refresh (or turn on Auto-refresh) to plot live history.</div>';
+      }
+      const w = 360, h = 84, pad = 6;
+      const pts = values.length === 1 ? [values[0], values[0]] : values;
+      const maxVal = Math.max(...pts, 1);
+      const minVal = Math.min(...pts, 0);
+      const span = Math.max(maxVal - minVal, 1);
+      const coords = pts.map((v, i) => {
+        const x = pad + (i / (pts.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((v - minVal) / span) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const area = `${pad},${h - pad} ${coords.join(' ')} ${w - pad},${h - pad}`;
+      const latest = pts[pts.length - 1];
+      return `
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:84px;display:block;">
+          <polygon points="${area}" fill="${color}" fill-opacity="0.14"></polygon>
+          <polyline points="${coords.join(' ')}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+        </svg>
+        <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--muted);margin-top:4px;">
+          <span>Samples: ${values.length}</span>
+          <span>Peak: ${maxVal}${unit} &bull; Now: ${latest}${unit}</span>
+        </div>
+      `;
+    }
+
+    async function regionAction(action, btn) {
+      await withBusy(btn, async () => {
+        try {
+          await api(`/region/${action}`, { method: 'POST' });
+          const labels = {
+            start: 'Region starting (reattaching persistent PVCs)...',
+            stop: 'Region hibernated (workloads scaled to 0, all PVCs preserved).',
+            restart: 'Region restarting (all PVCs preserved)...',
+          };
+          notify(labels[action] || `Region ${action} triggered`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Region ${action} failed: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function enableMetrics(btn) {
+      await withBusy(btn, async () => {
+        try {
+          await api('/metrics/enable', { method: 'POST' });
+          notify('Enabled metrics-server (~30 MiB). First scrape ready in ~15s.', 'ok');
           refreshAll();
         } catch (err) { notify(`Error: ${err.message}`, 'err'); }
       });

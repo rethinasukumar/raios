@@ -38,6 +38,8 @@ from raioscli.control.diagnose import build_diagnosis_report
 from raioscli.control.docdb import FERRETDB_PORT, docdb_create, docdb_delete
 from raioscli.control.function import function_delete, function_deploy
 from raioscli.control.job import job_create, job_delete, job_schedule
+from raioscli.control.lifecycle import region_restart, region_start, region_stop
+from raioscli.control.metrics import collect_cluster_metrics, metrics_disable, metrics_enable
 from raioscli.control.multicloud import (
     CLOUD_SPECS,
     cloud_disable,
@@ -317,6 +319,36 @@ def platform_overview() -> dict[str, Any]:
             "nodes": k8s_nodes,
         },
     }
+
+
+@router.post("/region/stop", response_model=OperationRecord, tags=["region"])
+def stop_region_api() -> OperationRecord:
+    return _run_tracked(
+        "region",
+        "local-region",
+        "stop",
+        lambda: region_stop(stop_console=False),
+    )
+
+
+@router.post("/region/start", response_model=OperationRecord, tags=["region"])
+def start_region_api(all_workloads: bool = False) -> OperationRecord:
+    return _run_tracked(
+        "region",
+        "local-region",
+        "start",
+        lambda: region_start(wait=False, with_console=False, all_workloads=all_workloads),
+    )
+
+
+@router.post("/region/restart", response_model=OperationRecord, tags=["region"])
+def restart_region_api() -> OperationRecord:
+    return _run_tracked(
+        "region",
+        "local-region",
+        "restart",
+        lambda: region_restart(wait=False, with_console=False),
+    )
 
 
 # --------------------------------------------------
@@ -920,6 +952,36 @@ def get_workload_logs(name: str, tail: int = 100) -> dict[str, Any]:
 @router.get("/diagnose/{name}", tags=["observability"])
 def diagnose_workload_api(name: str, use_ai: bool = True, model: str | None = None) -> dict[str, Any]:
     return build_diagnosis_report(name, use_ai=use_ai, model=model)
+
+
+# --------------------------------------------------
+# Ultra-Thin Metrics API (/metrics/live)
+# --------------------------------------------------
+
+
+@router.get("/metrics/live", tags=["observability"])
+def get_live_metrics() -> dict[str, Any]:
+    return collect_cluster_metrics(record=True)
+
+
+@router.post("/metrics/enable", response_model=OperationRecord, status_code=201, tags=["observability"])
+def enable_metrics_api() -> OperationRecord:
+    return _run_tracked(
+        "metrics",
+        "metrics-server",
+        "enable",
+        lambda: metrics_enable(wait=False),
+    )
+
+
+@router.delete("/metrics", response_model=OperationRecord, tags=["observability"])
+def disable_metrics_api() -> OperationRecord:
+    return _run_tracked(
+        "metrics",
+        "metrics-server",
+        "disable",
+        metrics_disable,
+    )
 
 
 # --------------------------------------------------

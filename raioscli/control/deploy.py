@@ -12,6 +12,7 @@ from raioscli.control.console_daemon import (
     start_console_background,
 )
 from raioscli.control.diagnose import DEFAULT_DIAGNOSE_MODEL
+from raioscli.control.metrics import metrics_enable
 from raioscli.control.multicloud import cloud_enable
 from raioscli.control.region import load_region_config
 from raioscli.providers.kubernetes import (
@@ -31,6 +32,7 @@ def deploy_region(
     ai_model: str = DEFAULT_DIAGNOSE_MODEL,
     with_aws: bool = True,
     with_multicloud: bool = False,
+    with_metrics: bool = True,
     with_console: bool = True,
     console_port: int = CONSOLE_PORT,
 ) -> None:
@@ -100,6 +102,16 @@ def deploy_region(
             print("[RAIOS] Note: Docker Model Runner unavailable; continuing without AI (deterministic diagnose still active).")
             ai_status_label = "Unavailable (deterministic diagnose active)"
 
+    metrics_label = "Disabled (--no-metrics)"
+    if with_metrics:
+        print("[RAIOS] Enabling Ultra-Thin Metrics (metrics-server ~30 MiB)...")
+        try:
+            metrics_enable(wait=False)
+            metrics_label = "Enabled (metrics-server ~30 MiB)"
+        except (SystemExit, typer.Exit, Exception):
+            print("[RAIOS] Note: metrics-server setup skipped; run 'raios metrics enable' later.")
+            metrics_label = "Unavailable (run 'raios metrics enable')"
+
     console_label = "Disabled (--no-console)"
     if with_console:
         if start_console_background(host=CONSOLE_HOST, port=console_port):
@@ -123,5 +135,6 @@ def deploy_region(
     print(f"AWS Compatibility   : {aws_label}")
     print(f"GCP & Azure         : {mc_label}")
     print(f"RAIOS Intelligence  : {ai_status_label}")
+    print(f"RAIOS Metrics       : {metrics_label}")
     print(f"RAIOS Console UI    : {console_label}")
     print()

@@ -120,6 +120,12 @@ from raioscli.control.destroy import region_destroy
 from raioscli.control.diagnose import DEFAULT_DIAGNOSE_MODEL, diagnose_workload
 from raioscli.control.doctor import doctor as run_doctor
 from raioscli.control.lifecycle import region_restart, region_start, region_stop
+from raioscli.control.metrics import (
+    metrics_disable,
+    metrics_enable,
+    metrics_show,
+    metrics_status,
+)
 from raioscli.control.snapshot import (
     snapshot_create,
     snapshot_delete,
@@ -192,6 +198,10 @@ snapshot_app = typer.Typer(
     help="Create, restore, export, and import point-in-time snapshots & backups.",
     no_args_is_help=True,
 )
+metrics_app = typer.Typer(
+    help="Ultra-thin cluster and workload CPU/RAM metrics (metrics-server).",
+    no_args_is_help=True,
+)
 storage_app = typer.Typer(
     help="Manage S3-compatible MinIO object storage buckets and objects.",
     no_args_is_help=True,
@@ -241,6 +251,7 @@ app.add_typer(docdb_app, name="docdb")
 app.add_typer(queue_app, name="queue")
 app.add_typer(volume_app, name="volume")
 app.add_typer(snapshot_app, name="snapshot")
+app.add_typer(metrics_app, name="metrics")
 app.add_typer(storage_app, name="storage")
 app.add_typer(ai_app, name="ai")
 app.add_typer(aws_app, name="aws")
@@ -376,6 +387,11 @@ def region_deploy_cmd(
         "--with-multicloud",
         help="Also enable GCP (floci-gcp) and Azure (floci-az) local emulators.",
     ),
+    with_metrics: bool = typer.Option(
+        True,
+        "--with-metrics/--no-metrics",
+        help="Automatically deploy lightweight metrics-server (~30 MiB RAM) for CPU/RAM metrics.",
+    ),
     with_console: bool = typer.Option(
         True,
         "--with-console/--no-console",
@@ -387,12 +403,13 @@ def region_deploy_cmd(
         help="Port for the background RAIOS Web Console.",
     ),
 ) -> None:
-    """Validate Kubernetes, bootstrap RAIOS namespaces, Floci AWS, AI, and Web Console."""
+    """Validate Kubernetes, bootstrap RAIOS namespaces, Floci AWS, AI, Metrics, and Web Console."""
     deploy_region(
         with_ai=with_ai,
         ai_model=ai_model,
         with_aws=with_aws,
         with_multicloud=with_multicloud,
+        with_metrics=with_metrics,
         with_console=with_console,
         console_port=console_port,
     )
@@ -1068,6 +1085,38 @@ def snapshot_delete_cmd(
 ) -> None:
     """Delete a saved local snapshot."""
     snapshot_delete(name)
+
+
+# --------------------------------------------------
+# Ultra-Thin Metrics (metrics-server)
+# --------------------------------------------------
+
+
+@metrics_app.command("enable")
+def metrics_enable_cmd(
+    wait: bool = typer.Option(True, "--wait/--no-wait", help="Wait for metrics-server to become ready."),
+    timeout: str = typer.Option("120s", "--timeout", help="Rollout wait timeout."),
+) -> None:
+    """Deploy lightweight Kubernetes metrics-server (~30 MiB RAM)."""
+    metrics_enable(wait=wait, timeout=timeout)
+
+
+@metrics_app.command("status")
+def metrics_status_cmd() -> None:
+    """Show metrics-server readiness and aggregate RAIOS CPU/RAM footprint."""
+    metrics_status()
+
+
+@metrics_app.command("show")
+def metrics_show_cmd() -> None:
+    """Show live node and per-pod CPU & memory utilization."""
+    metrics_show()
+
+
+@metrics_app.command("disable")
+def metrics_disable_cmd() -> None:
+    """Remove metrics-server from kube-system."""
+    metrics_disable()
 
 
 # --------------------------------------------------

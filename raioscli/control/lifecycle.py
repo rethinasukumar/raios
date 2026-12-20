@@ -89,7 +89,7 @@ def _patch_cronjob_suspend(name: str, suspend: bool, *, namespace: str, context:
     return res.returncode == 0
 
 
-def region_stop(filename: str = "region.yaml") -> None:
+def region_stop(filename: str = "region.yaml", *, stop_console: bool = True) -> None:
     """
     Gracefully hibernate the RAIOS region by scaling all managed Deployments and
     StatefulSets to 0 replicas and suspending CronJobs, while preserving 100% of
@@ -148,7 +148,7 @@ def region_stop(filename: str = "region.yaml") -> None:
                 print(f"  - Suspended cronjob/{name} in {ns}")
                 suspended_crons += 1
 
-    if stop_console_background():
+    if stop_console and stop_console_background():
         print("  - Stopped background Web Console")
 
     pvc_count = _count_pvcs((workloads_ns, system_ns), context=context)

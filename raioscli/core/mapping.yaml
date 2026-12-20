@@ -76,3 +76,9 @@ services:
     gcp: snapshots
     azure: backup
     raios: snapshot
+
+  metrics:
+    aws: cloudwatch_metrics
+    gcp: cloud_monitoring
+    azure: azure_monitor_metrics
+    raios: metrics
