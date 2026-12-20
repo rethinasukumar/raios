@@ -441,12 +441,16 @@ def start_floci_port_forward(
         ]
     )
 
+    from raioscli.providers.kubernetes import hidden_subprocess_kwargs
+
     try:
         proc = subprocess.Popen(
             cmd,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             text=True,
+            **hidden_subprocess_kwargs(),
         )
     except FileNotFoundError:
         print("[RAIOS] Warning: kubectl not found; skipping automatic Floci port-forward.")

@@ -61,10 +61,19 @@ def _deterministic_findings(
         if "unschedulable" in lower_issues or "failedscheduling" in lower_issues:
             suggestions.append("Cluster resources insufficient; check 'raios node status' and Docker Desktop Resources.")
 
+    active_pod_names = {p["name"] for p in pods}
+    all_pods_healthy = not unhealthy
+
     for w in warnings[-5:]:
+        # Ignore stale warning events from deleted/replaced pods after a rollout restart
+        if w.get("kind") == "Pod" and w["object"] not in active_pod_names:
+            continue
         msg_lower = w["message"].lower()
-        # Ignore transient startup probe failures once all pods are Running and Ready
-        if not unhealthy and "startup probe failed" in msg_lower:
+        # Ignore transient startup/readiness probe warnings once all active pods are Running and Ready
+        if all_pods_healthy and (
+            "startup probe failed" in msg_lower
+            or "readiness probe failed" in msg_lower
+        ):
             continue
         unhealthy = True
         findings.append(f"Event [{w['reason']}] on {w['object']}: {w['message']}")
@@ -83,7 +92,14 @@ def _deterministic_findings(
 
 
 def _collect_warning_events(name: str, *, context: str, namespaces: list[str]) -> list[dict[str, str]]:
-    prefixes = (name, f"raios-db-{name}", f"raios-queue-{name}", f"raios-job-{name}", f"raios-{name}")
+    prefixes = (
+        name,
+        f"raios-db-{name}",
+        f"raios-docdb-{name}",
+        f"raios-queue-{name}",
+        f"raios-job-{name}",
+        f"raios-{name}",
+    )
     warnings: list[dict[str, str]] = []
     for ns in namespaces:
         res = run_kubectl(
@@ -99,11 +115,13 @@ def _collect_warning_events(name: str, *, context: str, namespaces: list[str]) -
         for ev in _load_json(res).get("items") or []:
             if ev.get("type") != "Warning":
                 continue
-            obj = (ev.get("involvedObject") or {}).get("name", "")
+            involved = ev.get("involvedObject") or {}
+            obj = involved.get("name", "")
             if any(obj == p or obj.startswith(f"{p}-") for p in prefixes):
                 warnings.append(
                     {
                         "reason": ev.get("reason", "Warning"),
+                        "kind": involved.get("kind", ""),
                         "object": obj,
                         "message": (ev.get("message") or "").replace("\n", " "),
                     }

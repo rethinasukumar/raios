@@ -9,7 +9,7 @@ import time
 
 CONSOLE_HOST = "127.0.0.1"
 CONSOLE_PORT = 8080
-PID_FILE = Path(".raios") / "console.pid"
+PID_FILE = Path.home() / ".raios" / "console.pid"
 
 
 def is_console_running(host: str = CONSOLE_HOST, port: int = CONSOLE_PORT) -> bool:
@@ -50,9 +50,13 @@ def start_console_background(
         "stdin": subprocess.DEVNULL,
     }
     if os.name == "nt":
+        si = subprocess.STARTUPINFO()
+        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        si.wShowWindow = subprocess.SW_HIDE
+        popen_kwargs["startupinfo"] = si
         popen_kwargs["creationflags"] = (
             getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-            | getattr(subprocess, "DETACHED_PROCESS", 0)
+            | getattr(subprocess, "CREATE_NO_WINDOW", 0)
         )
     else:
         popen_kwargs["start_new_session"] = True
@@ -89,7 +93,10 @@ def stop_console_background() -> bool:
     try:
         pid = int(PID_FILE.read_text(encoding="utf-8").strip())
     except (ValueError, OSError):
-        PID_FILE.unlink(missing_ok=True)
+        try:
+            PID_FILE.unlink(missing_ok=True)
+        except OSError:
+            pass
         return False
 
     stopped = False
@@ -99,6 +106,9 @@ def stop_console_background() -> bool:
     except OSError:
         pass
     finally:
-        PID_FILE.unlink(missing_ok=True)
+        try:
+            PID_FILE.unlink(missing_ok=True)
+        except OSError:
+            pass
 
     return stopped

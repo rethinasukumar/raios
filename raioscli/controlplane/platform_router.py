@@ -46,6 +46,15 @@ from raioscli.control.multicloud import (
 )
 from raioscli.control.queue import queue_create, queue_delete
 from raioscli.control.region import get_kube_namespaces, load_region_config
+from raioscli.control.snapshot import (
+    _dir_size,
+    _format_bytes,
+    snapshot_create,
+    snapshot_delete,
+    snapshot_restore,
+    snapshot_show,
+    snapshots_root,
+)
 from raioscli.control.storage import STORE_RESOURCE_NAME, s3_endpoint_url, storage_create, storage_delete
 from raioscli.control.visibility import fetch_workload_logs
 from raioscli.control.volume import volume_create, volume_delete
@@ -201,6 +210,11 @@ class VolumeCreateRequest(BaseModel):
 
 class ModelPullRequest(BaseModel):
     model: str = Field(min_length=1)
+
+
+class SnapshotCreateRequest(BaseModel):
+    name: str | None = None
+    overwrite: bool = False
 
 
 # --------------------------------------------------
@@ -906,6 +920,81 @@ def get_workload_logs(name: str, tail: int = 100) -> dict[str, Any]:
 @router.get("/diagnose/{name}", tags=["observability"])
 def diagnose_workload_api(name: str, use_ai: bool = True, model: str | None = None) -> dict[str, Any]:
     return build_diagnosis_report(name, use_ai=use_ai, model=model)
+
+
+# --------------------------------------------------
+# Snapshots & Backups API (/snapshots)
+# --------------------------------------------------
+
+
+@router.get("/snapshots", tags=["snapshots"])
+def list_snapshots_api() -> list[dict[str, Any]]:
+    root = snapshots_root()
+    if not root.exists():
+        return []
+    out: list[dict[str, Any]] = []
+    for snap in sorted([p for p in root.iterdir() if p.is_dir() and (p / "manifest.json").exists()], reverse=True):
+        try:
+            m = json.loads((snap / "manifest.json").read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        parts = []
+        if m.get("databases"):
+            parts.append(f"db:{len(m['databases'])}")
+        if m.get("docdbs"):
+            parts.append(f"docdb:{len(m['docdbs'])}")
+        if m.get("queues"):
+            parts.append(f"queue:{len(m['queues'])}")
+        if m.get("floci"):
+            parts.append("floci")
+        out.append(
+            {
+                "name": snap.name,
+                "created_at": str(m.get("created_at", ""))[:19].replace("T", " "),
+                "size": _format_bytes(_dir_size(snap)),
+                "contents": ", ".join(parts) if parts else "config-only",
+            }
+        )
+    return out
+
+
+@router.get("/snapshots/{name}", tags=["snapshots"])
+def get_snapshot_api(name: str) -> dict[str, Any]:
+    try:
+        return snapshot_show(name)
+    except typer.Exit as exc:
+        raise HTTPException(status_code=404, detail=f"Snapshot '{name}' not found") from exc
+
+
+@router.post("/snapshots", response_model=OperationRecord, status_code=201, tags=["snapshots"])
+def create_snapshot_api(req: SnapshotCreateRequest) -> OperationRecord:
+    label = req.name or "auto"
+    return _run_tracked(
+        "snapshot",
+        label,
+        "create",
+        lambda: snapshot_create(req.name, overwrite=req.overwrite),
+    )
+
+
+@router.post("/snapshots/{name}/restore", response_model=OperationRecord, tags=["snapshots"])
+def restore_snapshot_api(name: str) -> OperationRecord:
+    return _run_tracked(
+        "snapshot",
+        name,
+        "restore",
+        lambda: snapshot_restore(name),
+    )
+
+
+@router.delete("/snapshots/{name}", response_model=OperationRecord, tags=["snapshots"])
+def delete_snapshot_api(name: str) -> OperationRecord:
+    return _run_tracked(
+        "snapshot",
+        name,
+        "delete",
+        lambda: snapshot_delete(name),
+    )
 
 
 # --------------------------------------------------

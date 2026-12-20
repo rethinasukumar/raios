@@ -1,5 +1,6 @@
 import base64
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -15,20 +16,40 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 WORKLOAD_DIR = PROJECT_ROOT / "kubernetes" / "workloads"
 
 
+def hidden_subprocess_kwargs() -> dict:
+    """
+    Return Windows-specific subprocess kwargs that suppress flashing console /
+    Windows Terminal windows for background CLI invocations.
+    """
+    if os.name != "nt":
+        return {}
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    si.wShowWindow = subprocess.SW_HIDE
+    return {
+        "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        "startupinfo": si,
+    }
+
+
 def _run_command(
     command: list[str],
     *,
     input_text: Optional[str] = None,
 ) -> subprocess.CompletedProcess[str]:
     try:
-        return subprocess.run(
-            command,
-            input=input_text,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
+        kwargs: dict = {
+            "capture_output": True,
+            "text": True,
+            "encoding": "utf-8",
+            "errors": "replace",
+            **hidden_subprocess_kwargs(),
+        }
+        if input_text is not None:
+            kwargs["input"] = input_text
+        else:
+            kwargs["stdin"] = subprocess.DEVNULL
+        return subprocess.run(command, **kwargs)
     except FileNotFoundError:
         return subprocess.CompletedProcess(
             args=command,

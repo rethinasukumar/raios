@@ -119,6 +119,16 @@ from raioscli.control.deploy import deploy_region
 from raioscli.control.destroy import region_destroy
 from raioscli.control.diagnose import DEFAULT_DIAGNOSE_MODEL, diagnose_workload
 from raioscli.control.doctor import doctor as run_doctor
+from raioscli.control.lifecycle import region_restart, region_start, region_stop
+from raioscli.control.snapshot import (
+    snapshot_create,
+    snapshot_delete,
+    snapshot_export,
+    snapshot_import,
+    snapshot_list,
+    snapshot_restore,
+    snapshot_show,
+)
 from raioscli.control.multicloud import (
     cloud_disable,
     cloud_enable,
@@ -178,6 +188,10 @@ volume_app = typer.Typer(
     help="Manage persistent Kubernetes volumes (PVCs) in the RAIOS region.",
     no_args_is_help=True,
 )
+snapshot_app = typer.Typer(
+    help="Create, restore, export, and import point-in-time snapshots & backups.",
+    no_args_is_help=True,
+)
 storage_app = typer.Typer(
     help="Manage S3-compatible MinIO object storage buckets and objects.",
     no_args_is_help=True,
@@ -226,6 +240,7 @@ app.add_typer(db_app, name="db")
 app.add_typer(docdb_app, name="docdb")
 app.add_typer(queue_app, name="queue")
 app.add_typer(volume_app, name="volume")
+app.add_typer(snapshot_app, name="snapshot")
 app.add_typer(storage_app, name="storage")
 app.add_typer(ai_app, name="ai")
 app.add_typer(aws_app, name="aws")
@@ -393,6 +408,74 @@ def region_destroy_cmd(
 ) -> None:
     """Remove RAIOS-managed platform resources (preserves PVCs by default)."""
     region_destroy(delete_data=delete_data)
+
+
+@region_app.command("stop")
+def region_stop_cmd() -> None:
+    """Hibernate the RAIOS region (scales workloads to 0 while preserving all PVCs)."""
+    region_stop()
+
+
+@region_app.command("start")
+def region_start_cmd(
+    wait: bool = typer.Option(
+        True,
+        "--wait/--no-wait",
+        help="Wait until restored workloads become ready.",
+    ),
+    timeout: str = typer.Option("180s", "--timeout", help="Rollout wait timeout per workload."),
+    with_console: bool = typer.Option(
+        True,
+        "--with-console/--no-console",
+        help="Restart the background RAIOS Web Console.",
+    ),
+    console_port: int = typer.Option(
+        8080,
+        "--console-port",
+        help="Port for the background RAIOS Web Console.",
+    ),
+    all_workloads: bool = typer.Option(
+        False,
+        "--all",
+        help="Also start any 0-replica workloads that were stopped individually before 'region stop'.",
+    ),
+) -> None:
+    """Resume a stopped RAIOS region and reattach all persistent PVCs."""
+    region_start(
+        wait=wait,
+        timeout=timeout,
+        with_console=with_console,
+        console_port=console_port,
+        all_workloads=all_workloads,
+    )
+
+
+@region_app.command("restart")
+def region_restart_cmd(
+    wait: bool = typer.Option(
+        True,
+        "--wait/--no-wait",
+        help="Wait until restarted workloads become ready.",
+    ),
+    timeout: str = typer.Option("180s", "--timeout", help="Rollout wait timeout per workload."),
+    with_console: bool = typer.Option(
+        True,
+        "--with-console/--no-console",
+        help="Restart the background RAIOS Web Console.",
+    ),
+    console_port: int = typer.Option(
+        8080,
+        "--console-port",
+        help="Port for the background RAIOS Web Console.",
+    ),
+) -> None:
+    """Restart all RAIOS-managed workloads while preserving all persistent PVCs."""
+    region_restart(
+        wait=wait,
+        timeout=timeout,
+        with_console=with_console,
+        console_port=console_port,
+    )
 
 
 # --------------------------------------------------
@@ -901,6 +984,90 @@ def volume_delete_cmd(
 ) -> None:
     """Delete a persistent volume (PVC)."""
     volume_delete(name)
+
+
+# --------------------------------------------------
+# Snapshots & Portable Backups
+# --------------------------------------------------
+
+
+@snapshot_app.command("create")
+def snapshot_create_cmd(
+    name: Optional[str] = typer.Argument(
+        None,
+        help="Optional snapshot name (e.g. pre-migration). Auto-timestamped if omitted.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Replace an existing snapshot with the same name.",
+    ),
+) -> None:
+    """Create a point-in-time snapshot of PostgreSQL, FerretDB, Redis, and Floci state."""
+    snapshot_create(name, overwrite=overwrite)
+
+
+@snapshot_app.command("list")
+def snapshot_list_cmd() -> None:
+    """List saved local snapshots and backups."""
+    snapshot_list()
+
+
+@snapshot_app.command("show")
+def snapshot_show_cmd(
+    name: str = typer.Argument(..., help="Snapshot name to inspect (e.g. pre-migration)"),
+    as_json: bool = typer.Option(False, "--json", help="Output snapshot manifest as JSON."),
+) -> None:
+    """Show captured artifacts, sizes, and SHA-256 checksums for a snapshot."""
+    snapshot_show(name, as_json=as_json)
+
+
+@snapshot_app.command("restore")
+def snapshot_restore_cmd(
+    name: str = typer.Argument(..., help="Snapshot name to restore (e.g. pre-migration)"),
+) -> None:
+    """Verify SHA-256 checksums and restore a snapshot into the active region."""
+    snapshot_restore(name)
+
+
+@snapshot_app.command("export")
+def snapshot_export_cmd(
+    name: str = typer.Argument(..., help="Snapshot name to export (e.g. pre-migration)"),
+    out: Optional[str] = typer.Option(
+        None,
+        "--out",
+        "-o",
+        help="Output .tar.gz path (defaults to <name>.tar.gz).",
+    ),
+) -> None:
+    """Package a snapshot into a single portable .tar.gz backup archive."""
+    snapshot_export(name, out_path=out)
+
+
+@snapshot_app.command("import")
+def snapshot_import_cmd(
+    archive: str = typer.Argument(..., help="Path to a .tar.gz RAIOS backup archive"),
+    name: Optional[str] = typer.Option(
+        None,
+        "--name",
+        help="Override snapshot name (defaults to archive filename).",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Replace an existing snapshot with the same name.",
+    ),
+) -> None:
+    """Import and verify a portable .tar.gz backup archive."""
+    snapshot_import(archive, name=name, overwrite=overwrite)
+
+
+@snapshot_app.command("delete")
+def snapshot_delete_cmd(
+    name: str = typer.Argument(..., help="Snapshot name to delete"),
+) -> None:
+    """Delete a saved local snapshot."""
+    snapshot_delete(name)
 
 
 # --------------------------------------------------

@@ -456,8 +456,17 @@ def ai_chat(model: str, prompt: str, *, backend: str = DEFAULT_AI_BACKEND) -> No
         cmd.extend(["--context", context])
     cmd.extend(["-n", namespace, "port-forward", f"svc/{AI_RESOURCE_NAME}", f"{local_port}:{AI_PORT}"])
 
+    from raioscli.providers.kubernetes import hidden_subprocess_kwargs
+
     try:
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            **hidden_subprocess_kwargs(),
+        )
     except FileNotFoundError:
         print("[RAIOS] Command not found: kubectl")
         raise typer.Exit(code=1)

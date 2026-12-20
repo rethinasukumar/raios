@@ -70,3 +70,9 @@ services:
     gcp: cloud_logging
     azure: azure_monitor
     raios: logs
+
+  snapshot:
+    aws: backup
+    gcp: snapshots
+    azure: backup
+    raios: snapshot

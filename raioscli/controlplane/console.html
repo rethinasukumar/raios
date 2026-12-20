@@ -337,6 +337,9 @@
       <button class="nav-item" data-view="storage" onclick="switchView('storage')">
         <span>Storage &amp; Volumes</span><span id="cnt-storage" class="nav-count">0</span>
       </button>
+      <button class="nav-item" data-view="snapshots" onclick="switchView('snapshots')">
+        <span>Snapshots &amp; Backups</span><span id="cnt-snaps" class="nav-count">0</span>
+      </button>
 
       <div class="nav-label">Compatibility</div>
       <button class="nav-item" data-view="aws" onclick="switchView('aws')">
@@ -537,6 +540,18 @@
         </section>
       </div>
 
+      <!-- SNAPSHOTS & BACKUPS -->
+      <div id="view-snapshots" class="view">
+        <section class="card">
+          <div class="card-header"><h2>Snapshots &amp; Backups (SHA-256 Verified)</h2></div>
+          <div id="snaps-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <input id="snap-name" placeholder="Snapshot name (optional, e.g. pre-migration)" />
+            <button class="primary" onclick="createSnapshot(this)">Create Snapshot</button>
+          </div>
+        </section>
+      </div>
+
       <!-- JOBS -->
       <div id="view-jobs" class="view">
         <section class="card">
@@ -690,6 +705,7 @@
       functions: 'Functions (Floci Lambda)',
       aws: 'AWS Compatibility (Floci)',
       docdbs: 'Document Databases (FerretDB)',
+      snapshots: 'Snapshots & Backups',
       multicloud: 'Multi-Cloud (GCP & Azure)',
       ai: 'RAIOS Intelligence (Local AI)',
       logs: 'Unified Workload Logs',
@@ -840,7 +856,7 @@
       const refreshBtn = document.getElementById('refresh-btn');
       refreshBtn.disabled = true;
       try {
-        const [overview, aws, mc, ai, apps, instances, dbs, docdbs, queues, jobs, fns, storage, ops] = await Promise.all([
+        const [overview, aws, mc, ai, apps, instances, dbs, docdbs, queues, jobs, fns, storage, snaps, ops] = await Promise.all([
           api('/platform/overview'),
           api('/aws/status'),
           api('/multicloud/status'),
@@ -853,6 +869,7 @@
           api('/jobs'),
           api('/functions'),
           api('/storage'),
+          api('/snapshots'),
           api('/operations'),
         ]);
 
@@ -881,6 +898,7 @@
         document.getElementById('cnt-jobs').textContent = jobs.length;
         document.getElementById('cnt-fns').textContent = fns.length;
         document.getElementById('cnt-storage').textContent = bucketCount + volCount;
+        document.getElementById('cnt-snaps').textContent = snaps.length;
         document.getElementById('cnt-ops').textContent = ops.length;
         document.getElementById('nav-aws').className = `badge ${badgeClass(aws.state)}`;
         document.getElementById('nav-aws').textContent = aws.state;
@@ -1025,6 +1043,17 @@
           ).join('')}</table>` : ''}
         `;
 
+        document.getElementById('snaps-list').innerHTML = snaps.length
+          ? `<table><tr><th>Name</th><th>Created (UTC)</th><th>Size</th><th>Contents</th><th></th></tr>${snaps.map(s =>
+              `<tr><td class="mono">${s.name}</td><td class="mono">${s.created_at}</td><td>${s.size}</td><td class="mono">${s.contents}</td>
+               <td style="white-space:nowrap;">
+                 <button class="mini" onclick="inspectSnapshot('${s.name}')">Inspect</button>
+                 <button class="mini" onclick="restoreSnapshot('${s.name}', this)">Restore</button>
+                 <button class="danger mini" onclick="openConfirmModal('/snapshots/${s.name}', 'snapshot ${s.name}')">Delete</button>
+               </td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No snapshots yet. Create one below or run <span class="mono">raios snapshot create</span>.</div>';
+
         const awsBadge = document.getElementById('aws-badge');
         awsBadge.className = `badge ${badgeClass(aws.state)}`;
         awsBadge.textContent = aws.state;
@@ -1135,6 +1164,57 @@
           notify(`Created FerretDB document DB '${name}'`, 'ok');
           refreshAll();
         } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function createSnapshot(btn) {
+      const raw = document.getElementById('snap-name').value.trim();
+      const body = raw ? { name: raw } : {};
+      await withBusy(btn, async () => {
+        try {
+          await api('/snapshots', { method: 'POST', body: JSON.stringify(body) });
+          document.getElementById('snap-name').value = '';
+          notify(`Created snapshot '${raw || 'auto'}'`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function inspectSnapshot(name) {
+      document.getElementById('diag-title').textContent = `Snapshot: ${name}`;
+      const hBadge = document.getElementById('diag-health');
+      hBadge.className = 'badge ready';
+      hBadge.textContent = 'SHA-256';
+      document.getElementById('diag-body').innerHTML = '<div class="empty">Loading manifest...</div>';
+      document.getElementById('diag-modal').classList.add('open');
+      try {
+        const s = await api(`/snapshots/${encodeURIComponent(name)}`);
+        const rows = (s.files || []).map(f =>
+          `<tr><td class="mono">${f.file}</td><td>${f.size}</td><td class="mono">${(f.sha256 || '').slice(0, 16)}…</td></tr>`
+        ).join('');
+        document.getElementById('diag-body').innerHTML = `
+          <div class="kv" style="margin-bottom:12px;">
+            <div class="k">Region</div><div class="mono">${s.region || '-'}</div>
+            <div class="k">Created (UTC)</div><div class="mono">${s.created_at || '-'}</div>
+            <div class="k">Total Size</div><div>${s.total_size || '-'}</div>
+            <div class="k">Location</div><div class="mono">${s.location || '-'}</div>
+          </div>
+          ${rows ? `<table><tr><th>Artifact</th><th>Size</th><th>SHA-256</th></tr>${rows}</table>` : '<div class="empty">No artifacts recorded.</div>'}
+        `;
+      } catch (err) {
+        hBadge.className = 'badge failed';
+        hBadge.textContent = 'Error';
+        document.getElementById('diag-body').innerHTML = `<div class="empty">${err.message}</div>`;
+      }
+    }
+
+    async function restoreSnapshot(name, btn) {
+      await withBusy(btn, async () => {
+        try {
+          await api(`/snapshots/${encodeURIComponent(name)}/restore`, { method: 'POST' });
+          notify(`Restored snapshot '${name}'`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Restore failed: ${err.message}`, 'err'); }
       });
     }
 
