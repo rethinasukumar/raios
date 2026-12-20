@@ -37,6 +37,14 @@ from raioscli.control.db import db_create, db_delete
 from raioscli.control.diagnose import build_diagnosis_report
 from raioscli.control.docdb import FERRETDB_PORT, docdb_create, docdb_delete
 from raioscli.control.function import function_delete, function_deploy
+from raioscli.control.ingress import (
+    INGRESS_DEFAULT_PORT,
+    ingress_delete,
+    ingress_disable,
+    ingress_enable,
+    ingress_expose,
+    ingress_list_data,
+)
 from raioscli.control.job import job_create, job_delete, job_schedule
 from raioscli.control.lifecycle import region_restart, region_start, region_stop
 from raioscli.control.metrics import collect_cluster_metrics, metrics_disable, metrics_enable
@@ -217,6 +225,13 @@ class ModelPullRequest(BaseModel):
 class SnapshotCreateRequest(BaseModel):
     name: str | None = None
     overwrite: bool = False
+
+
+class IngressRouteRequest(BaseModel):
+    name: str = Field(min_length=1)
+    port: int = 8000
+    service: str | None = None
+    namespace: str | None = None
 
 
 # --------------------------------------------------
@@ -981,6 +996,56 @@ def disable_metrics_api() -> OperationRecord:
         "metrics-server",
         "disable",
         metrics_disable,
+    )
+
+
+# --------------------------------------------------
+# Local Ingress & DNS API (/ingress)
+# --------------------------------------------------
+
+
+@router.get("/ingress", tags=["networking"])
+def get_ingress_api() -> dict[str, Any]:
+    return ingress_list_data()
+
+
+@router.post("/ingress/enable", response_model=OperationRecord, status_code=201, tags=["networking"])
+def enable_ingress_api(port: int = INGRESS_DEFAULT_PORT) -> OperationRecord:
+    return _run_tracked(
+        "ingress",
+        "raios-ingress",
+        "enable",
+        lambda: ingress_enable(port=port, wait=False),
+    )
+
+
+@router.post("/ingress/routes", response_model=OperationRecord, status_code=201, tags=["networking"])
+def expose_ingress_route_api(req: IngressRouteRequest) -> OperationRecord:
+    return _run_tracked(
+        "ingress-route",
+        req.name,
+        "expose",
+        lambda: ingress_expose(req.name, service=req.service, port=req.port, namespace=req.namespace),
+    )
+
+
+@router.delete("/ingress/routes/{name}", response_model=OperationRecord, tags=["networking"])
+def delete_ingress_route_api(name: str) -> OperationRecord:
+    return _run_tracked(
+        "ingress-route",
+        name,
+        "delete",
+        lambda: ingress_delete(name),
+    )
+
+
+@router.delete("/ingress", response_model=OperationRecord, tags=["networking"])
+def disable_ingress_api() -> OperationRecord:
+    return _run_tracked(
+        "ingress",
+        "raios-ingress",
+        "disable",
+        ingress_disable,
     )
 
 

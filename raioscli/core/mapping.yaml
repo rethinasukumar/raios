@@ -82,3 +82,15 @@ services:
     gcp: cloud_monitoring
     azure: azure_monitor_metrics
     raios: metrics
+
+  ingress:
+    aws: alb
+    gcp: cloud_load_balancing
+    azure: application_gateway
+    raios: ingress
+
+  dns:
+    aws: route53
+    gcp: cloud_dns
+    azure: azure_dns
+    raios: ingress

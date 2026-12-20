@@ -340,6 +340,9 @@
       <button class="nav-item" data-view="snapshots" onclick="switchView('snapshots')">
         <span>Snapshots &amp; Backups</span><span id="cnt-snaps" class="nav-count">0</span>
       </button>
+      <button class="nav-item" data-view="ingress" onclick="switchView('ingress')">
+        <span>Ingress &amp; DNS</span><span id="nav-ingress" class="badge muted">...</span>
+      </button>
 
       <div class="nav-label">Compatibility</div>
       <button class="nav-item" data-view="aws" onclick="switchView('aws')">
@@ -558,6 +561,26 @@
         </section>
       </div>
 
+      <!-- LOCAL INGRESS & DNS -->
+      <div id="view-ingress" class="view">
+        <section class="card">
+          <div class="card-header">
+            <h2>Local Ingress &amp; DNS (Caddy ~24 MiB &bull; *.localhost / *.nip.io)</h2>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span id="ingress-badge" class="badge muted">Loading</span>
+              <button class="primary mini" onclick="enableIngress(this)">Enable Ingress</button>
+              <button class="danger mini" onclick="openConfirmModal('/ingress', 'Local Ingress & DNS')">Disable</button>
+            </div>
+          </div>
+          <div id="ingress-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <input id="ing-name" placeholder="Route / Service name (e.g. synthetic-bank)" />
+            <input id="ing-port" value="8000" style="max-width: 110px;" placeholder="Port" />
+            <button class="primary" onclick="exposeRoute(this)">Expose Route</button>
+          </div>
+        </section>
+      </div>
+
       <!-- JOBS -->
       <div id="view-jobs" class="view">
         <section class="card">
@@ -749,6 +772,7 @@
       aws: 'AWS Compatibility (Floci)',
       docdbs: 'Document Databases (FerretDB)',
       snapshots: 'Snapshots & Backups',
+      ingress: 'Local Ingress & DNS',
       multicloud: 'Multi-Cloud (GCP & Azure)',
       ai: 'RAIOS Intelligence (Local AI)',
       metrics: 'Ultra-Thin Metrics (CPU & RAM)',
@@ -900,7 +924,7 @@
       const refreshBtn = document.getElementById('refresh-btn');
       refreshBtn.disabled = true;
       try {
-        const [overview, aws, mc, ai, apps, instances, dbs, docdbs, queues, jobs, fns, storage, snaps, metrics, ops] = await Promise.all([
+        const [overview, aws, mc, ai, apps, instances, dbs, docdbs, queues, jobs, fns, storage, snaps, metrics, ingress, ops] = await Promise.all([
           api('/platform/overview'),
           api('/aws/status'),
           api('/multicloud/status'),
@@ -915,6 +939,7 @@
           api('/storage'),
           api('/snapshots').catch(() => ([])),
           api('/metrics/live').catch(() => ({ ready: false, nodes: [], pods: [], totals: {}, history: [] })),
+          api('/ingress').catch(() => ({ enabled: false, ready: false, state: 'Disabled', port: 8090, routes: [] })),
           api('/operations'),
         ]);
 
@@ -944,6 +969,21 @@
         document.getElementById('cnt-fns').textContent = fns.length;
         document.getElementById('cnt-storage').textContent = bucketCount + volCount;
         document.getElementById('cnt-snaps').textContent = snaps.length;
+        document.getElementById('nav-ingress').className = `badge ${ingress.ready ? 'ready' : 'muted'}`;
+        document.getElementById('nav-ingress').textContent = ingress.ready ? `${(ingress.routes || []).length}` : 'Off';
+        document.getElementById('ingress-badge').className = `badge ${ingress.ready ? 'ready' : 'muted'}`;
+        document.getElementById('ingress-badge').textContent = ingress.ready ? `Ready (:${ingress.port})` : ingress.state;
+
+        const ingRoutes = ingress.routes || [];
+        document.getElementById('ingress-list').innerHTML = ingRoutes.length
+          ? `<table><tr><th>Route</th><th>Direct URL (No Port-Forward)</th><th>Target Service</th><th></th></tr>${ingRoutes.map(r =>
+              `<tr><td class="mono">${r.name}</td><td>${endpointHtml(r.url)}</td><td class="mono">${r.upstream}</td>
+               <td style="white-space:nowrap;">
+                 <a class="mini" style="text-decoration:none;padding:4px 8px;border:1px solid var(--border-strong);border-radius:6px;color:var(--accent);" href="${r.url}" target="_blank" rel="noopener">Open ↗</a>
+                 <button class="danger mini" onclick="openConfirmModal('/ingress/routes/${r.name}', 'route ${r.name}')">Delete</button>
+               </td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No routes exposed yet. Enable Ingress and expose a service (e.g. <span class="mono">synthetic-bank</span> on port <span class="mono">8000</span>).</div>';
         document.getElementById('cnt-ops').textContent = ops.length;
         document.getElementById('nav-aws').className = `badge ${badgeClass(aws.state)}`;
         document.getElementById('nav-aws').textContent = aws.state;
@@ -1295,6 +1335,30 @@
           notify(labels[action] || `Region ${action} triggered`, 'ok');
           refreshAll();
         } catch (err) { notify(`Region ${action} failed: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function enableIngress(btn) {
+      await withBusy(btn, async () => {
+        try {
+          await api('/ingress/enable', { method: 'POST' });
+          notify('Enabled Local Ingress & DNS (Caddy on :8090).', 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function exposeRoute(btn) {
+      const name = document.getElementById('ing-name').value.trim();
+      const port = parseInt(document.getElementById('ing-port').value.trim() || '8000', 10);
+      if (!name) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/ingress/routes', { method: 'POST', body: JSON.stringify({ name, port }) });
+          document.getElementById('ing-name').value = '';
+          notify(`Exposed '${name}' -> http://${name}.localhost:8090`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
       });
     }
 

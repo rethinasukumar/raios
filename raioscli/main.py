@@ -119,6 +119,14 @@ from raioscli.control.deploy import deploy_region
 from raioscli.control.destroy import region_destroy
 from raioscli.control.diagnose import DEFAULT_DIAGNOSE_MODEL, diagnose_workload
 from raioscli.control.doctor import doctor as run_doctor
+from raioscli.control.ingress import (
+    INGRESS_DEFAULT_PORT,
+    ingress_delete,
+    ingress_disable,
+    ingress_enable,
+    ingress_expose,
+    ingress_list,
+)
 from raioscli.control.lifecycle import region_restart, region_start, region_stop
 from raioscli.control.metrics import (
     metrics_disable,
@@ -202,6 +210,10 @@ metrics_app = typer.Typer(
     help="Ultra-thin cluster and workload CPU/RAM metrics (metrics-server).",
     no_args_is_help=True,
 )
+ingress_app = typer.Typer(
+    help="Local Ingress & DNS (*.localhost / *.127.0.0.1.nip.io / *.raios.local) via Caddy.",
+    no_args_is_help=True,
+)
 storage_app = typer.Typer(
     help="Manage S3-compatible MinIO object storage buckets and objects.",
     no_args_is_help=True,
@@ -252,6 +264,7 @@ app.add_typer(queue_app, name="queue")
 app.add_typer(volume_app, name="volume")
 app.add_typer(snapshot_app, name="snapshot")
 app.add_typer(metrics_app, name="metrics")
+app.add_typer(ingress_app, name="ingress")
 app.add_typer(storage_app, name="storage")
 app.add_typer(ai_app, name="ai")
 app.add_typer(aws_app, name="aws")
@@ -1117,6 +1130,56 @@ def metrics_show_cmd() -> None:
 def metrics_disable_cmd() -> None:
     """Remove metrics-server from kube-system."""
     metrics_disable()
+
+
+# --------------------------------------------------
+# Local Ingress & DNS (Caddy ~24 MiB)
+# --------------------------------------------------
+
+
+@ingress_app.command("enable")
+def ingress_enable_cmd(
+    port: int = typer.Option(
+        INGRESS_DEFAULT_PORT,
+        "--port",
+        help="Host LoadBalancer port for Local Ingress (default: 8090).",
+    ),
+    wait: bool = typer.Option(True, "--wait/--no-wait", help="Wait for Caddy ingress to become ready."),
+    timeout: str = typer.Option("120s", "--timeout", help="Rollout wait timeout."),
+) -> None:
+    """Deploy ultra-thin Caddy Local Ingress & DNS (~24 MiB RAM)."""
+    ingress_enable(port=port, wait=wait, timeout=timeout)
+
+
+@ingress_app.command("expose")
+def ingress_expose_cmd(
+    name: str = typer.Argument(..., help="Route name (e.g. synthetic-bank -> http://synthetic-bank.localhost:8090)"),
+    port: int = typer.Option(8000, "--port", help="Target Kubernetes Service port."),
+    service: Optional[str] = typer.Option(None, "--service", help="Target Kubernetes Service name (defaults to route name)."),
+    namespace: Optional[str] = typer.Option(None, "--namespace", help="Target namespace (defaults to raios-workloads)."),
+) -> None:
+    """Expose a Kubernetes Service on a clean local URL without port-forwarding."""
+    ingress_expose(name, service=service, port=port, namespace=namespace)
+
+
+@ingress_app.command("list")
+def ingress_list_cmd() -> None:
+    """List exposed Local Ingress routes and URLs."""
+    ingress_list()
+
+
+@ingress_app.command("delete")
+def ingress_delete_cmd(
+    name: str = typer.Argument(..., help="Route name to remove"),
+) -> None:
+    """Remove an exposed Local Ingress route."""
+    ingress_delete(name)
+
+
+@ingress_app.command("disable")
+def ingress_disable_cmd() -> None:
+    """Remove Caddy Local Ingress from raios-system."""
+    ingress_disable()
 
 
 # --------------------------------------------------
