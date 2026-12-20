@@ -54,6 +54,11 @@ from raioscli.control.multicloud import (
     cloud_enable,
     cloud_endpoint_url,
 )
+from raioscli.control.network import (
+    list_vpc_and_security_groups,
+    sg_allow,
+    sg_delete,
+)
 from raioscli.control.queue import queue_create, queue_delete
 from raioscli.control.region import get_kube_namespaces, load_region_config
 from raioscli.control.snapshot import (
@@ -68,6 +73,12 @@ from raioscli.control.snapshot import (
 from raioscli.control.storage import STORE_RESOURCE_NAME, s3_endpoint_url, storage_create, storage_delete
 from raioscli.control.visibility import fetch_workload_logs
 from raioscli.control.volume import volume_create, volume_delete
+from raioscli.control.ztrust import (
+    evaluate_ztrust_policy,
+    landing_zone_deploy,
+    landing_zone_destroy,
+    run_ztrust_audit,
+)
 from raioscli.providers import kubernetes as k8s
 
 
@@ -232,6 +243,20 @@ class IngressRouteRequest(BaseModel):
     port: int = 8000
     service: str | None = None
     namespace: str | None = None
+
+
+class ZTrustCheckRequest(BaseModel):
+    principal: str = Field(min_length=1)
+    action: str = Field(min_length=1)
+    environment: str = Field(min_length=1)
+
+
+class SecurityGroupRuleRequest(BaseModel):
+    source: str = Field(min_length=1)
+    target: str = Field(min_length=1)
+    port: int = 5432
+    namespace: str = "raios-dev"
+    protocol: str = "TCP"
 
 
 # --------------------------------------------------
@@ -1046,6 +1071,77 @@ def disable_ingress_api() -> OperationRecord:
         "raios-ingress",
         "disable",
         ingress_disable,
+    )
+
+
+# --------------------------------------------------
+# RAIOS ZTrust & Landing Zone API (/ztrust)
+# --------------------------------------------------
+
+
+@router.get("/ztrust/audit", tags=["security"])
+def get_ztrust_audit_api() -> dict[str, Any]:
+    return run_ztrust_audit()
+
+
+@router.post("/ztrust/landing-zone", response_model=OperationRecord, status_code=201, tags=["security"])
+def deploy_landing_zone_api() -> OperationRecord:
+    return _run_tracked(
+        "landing-zone",
+        "dev-prod",
+        "deploy",
+        landing_zone_deploy,
+    )
+
+
+@router.delete("/ztrust/landing-zone", response_model=OperationRecord, tags=["security"])
+def destroy_landing_zone_api() -> OperationRecord:
+    return _run_tracked(
+        "landing-zone",
+        "dev-prod",
+        "destroy",
+        landing_zone_destroy,
+    )
+
+
+@router.post("/ztrust/check", tags=["security"])
+def check_ztrust_policy_api(req: ZTrustCheckRequest) -> dict[str, Any]:
+    return evaluate_ztrust_policy(req.principal, req.action, req.environment)
+
+
+# --------------------------------------------------
+# VPC & Security Groups API (/network/security-groups)
+# --------------------------------------------------
+
+
+@router.get("/network/security-groups", tags=["networking"])
+def get_vpc_security_groups_api() -> dict[str, Any]:
+    return list_vpc_and_security_groups()
+
+
+@router.post("/network/security-groups", response_model=OperationRecord, status_code=201, tags=["networking"])
+def create_sg_rule_api(req: SecurityGroupRuleRequest) -> OperationRecord:
+    return _run_tracked(
+        "security-group",
+        f"{req.source}->{req.target}:{req.port}",
+        "allow",
+        lambda: sg_allow(
+            req.source,
+            req.target,
+            port=req.port,
+            namespace=req.namespace,
+            protocol=req.protocol,
+        ),
+    )
+
+
+@router.delete("/network/security-groups/{namespace}/{name}", response_model=OperationRecord, tags=["networking"])
+def delete_sg_rule_api(namespace: str, name: str) -> OperationRecord:
+    return _run_tracked(
+        "security-group",
+        f"{namespace}/{name}",
+        "delete",
+        lambda: sg_delete(name, namespace=namespace),
     )
 
 

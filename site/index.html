@@ -477,7 +477,7 @@
       <div class="container">
         <div class="pill">
           <span class="dot"></span>
-          v0.2.0 • Apache 2.0 Open Source • Frugal Cloud Engineering
+          v0.3.0 • Apache 2.0 Open Source • Frugal Cloud Engineering
         </div>
         <h1>
           A full persistent <span class="gradient-text">multi-cloud region</span> on a single laptop.
@@ -505,8 +505,8 @@
 
         <div class="stats">
           <div class="stat">
-            <div class="stat-val">13</div>
-            <div class="stat-label">Core Cloud Primitives</div>
+            <div class="stat-val">17</div>
+            <div class="stat-label">Cloud Primitives</div>
           </div>
           <div class="stat">
             <div class="stat-val">3 Clouds</div>
@@ -514,15 +514,15 @@
           </div>
           <div class="stat">
             <div class="stat-val">0 MiB</div>
-            <div class="stat-label">K8s RAM for Local AI</div>
+            <div class="stat-label">K8s RAM for AI &amp; ZTrust</div>
           </div>
           <div class="stat">
-            <div class="stat-val">100%</div>
-            <div class="stat-label">Persistent PVC Storage</div>
+            <div class="stat-val">Free</div>
+            <div class="stat-label">SHA-256 Snapshots &amp; Backups</div>
           </div>
           <div class="stat">
             <div class="stat-val">Apache 2.0</div>
-            <div class="stat-label">Free &amp; Open Source</div>
+            <div class="stat-label">Open Source</div>
           </div>
         </div>
       </div>
@@ -655,7 +655,10 @@
               <tr><td>Object Storage</td><td><code>raios storage</code> (Silo S3)</td><td>S3</td><td>Cloud Storage</td><td>Blob Storage</td></tr>
               <tr><td>Block Storage</td><td><code>raios volume</code> (K8s PVCs)</td><td>EBS</td><td>Persistent Disk</td><td>Managed Disk</td></tr>
               <tr><td>Local AI</td><td><code>raios ai</code> (Model Runner)</td><td>Bedrock / OpenAI</td><td>Vertex AI</td><td>Azure OpenAI</td></tr>
-              <tr><td>Observability</td><td><code>raios logs</code> + <code>raios diagnose</code></td><td>CloudWatch Logs</td><td>Cloud Logging</td><td>Azure Monitor</td></tr>
+              <tr><td>Observability &amp; Metrics</td><td><code>raios logs</code> + <code>raios metrics</code></td><td>CloudWatch</td><td>Cloud Monitoring</td><td>Azure Monitor</td></tr>
+              <tr><td>Snapshots &amp; Backups</td><td><code>raios snapshot</code> (SHA-256 <code>.tar.gz</code>)</td><td>AWS Backup</td><td>Cloud Snapshots</td><td>Azure Backup</td></tr>
+              <tr><td>Ingress &amp; DNS</td><td><code>raios ingress</code> (Caddy <code>*.localhost</code>)</td><td>ALB / Route 53</td><td>Cloud LB / DNS</td><td>App Gateway / DNS</td></tr>
+              <tr><td>VPC, SG &amp; Zero-Trust</td><td><code>raios ztrust</code> + <code>raios sg</code></td><td>VPC / SG / Control Tower</td><td>VPC / Firewall / IAM</td><td>VNet / NSG / Landing Zone</td></tr>
             </tbody>
           </table>
         </div>
@@ -730,24 +733,24 @@
 
         <div class="roadmap">
           <div class="rm-card live">
-            <span class="card-tag green">v0.2.0 • Live Now</span>
+            <span class="card-tag green">v0.3.0 • Live Now</span>
+            <h3>Enterprise Guardrails, Ingress &amp; Snapshots</h3>
+            <ul>
+              <li>Free SHA-256 <strong>Snapshots &amp; Portable Backups</strong> (<code>raios snapshot</code>) + Region Hibernate/Resume</li>
+              <li>Ultra-thin <strong>Metrics</strong> (<code>metrics-server</code> + Console SVG CPU/RAM sparklines)</li>
+              <li><strong>Local Ingress &amp; DNS</strong> (Caddy <code>*.localhost</code> / <code>*.nip.io</code>, zero port-forwarding)</li>
+              <li><strong>RAIOS ZTrust &amp; Landing Zone:</strong> <code>dev</code>/<code>prod</code> PSS, VPC &amp; Security Groups, RBAC, 0–100 Audit</li>
+            </ul>
+          </div>
+
+          <div class="rm-card">
+            <span class="card-tag">v0.2.0 • Shipped</span>
             <h3>Single-Laptop Cloud Region</h3>
             <ul>
               <li>Docker Desktop Kubernetes runtime &amp; pluggable <code>RuntimeProvider</code></li>
               <li>PostgreSQL, FerretDB v2, Redis, Silo S3, PVCs, Linux Compute, Apps, Jobs, Lambda</li>
               <li>Persistent Floci AWS / GCP / Azure + AWS RDS Protocol Gateway</li>
               <li>Docker Model Runner AI, grounded <code>raios diagnose</code>, &amp; Web Console</li>
-            </ul>
-          </div>
-
-          <div class="rm-card">
-            <span class="card-tag">v0.3.0 • Next</span>
-            <h3>Enterprise Guardrails &amp; DX</h3>
-            <ul>
-              <li>Ultra-thin Metrics (<code>metrics-server</code> + Console CPU/RAM sparklines)</li>
-              <li>Local Ingress &amp; DNS (<code>*.raios.local</code>, zero manual port-forwarding)</li>
-              <li><strong>RAIOS ZTrust:</strong> Cedar/OPA Zero-Trust IAM &amp; scoped ServiceAccounts</li>
-              <li><strong>RAIOS Landing Zone:</strong> Multi-environment (<code>dev</code>/<code>prod</code>) blueprint</li>
             </ul>
           </div>
 

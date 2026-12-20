@@ -152,7 +152,10 @@ raios azure enable   # floci-az on port 4577
 | **Queues** | Redis `StatefulSet + PVC` (`raios queue`) | SQS | Pub/Sub | Service Bus / Queue |
 | **Secrets** | K8s Secrets + Floci Sync | Secrets Manager | Secret Manager | Key Vault |
 | **Local AI** | Docker Model Runner *(or Ollama PVC)* (`raios ai`) | Bedrock / OpenAI `/v1` | Vertex AI | Azure OpenAI |
-| **Observability** | `raios logs` + `raios diagnose` | CloudWatch Logs | Cloud Logging | Azure Monitor |
+| **Observability & Metrics** | `raios logs`, `raios diagnose`, `raios metrics` (~30 MiB) | CloudWatch Logs & Metrics | Cloud Logging & Monitoring | Azure Monitor |
+| **Snapshots & Backups** | `raios snapshot` (SHA-256 + portable `.tar.gz`) | AWS Backup / RDS Snapshots | Snapshots / Backups | Azure Backup |
+| **Ingress & Local DNS** | Caddy `LoadBalancer` (`raios ingress`, `*.localhost`) | ALB / Route 53 | Cloud Load Balancing / DNS | App Gateway / Azure DNS |
+| **Zero-Trust & Landing Zone** | `raios ztrust` + `raios sg` (`dev`/`prod` PSS, NetPol, RBAC) | IAM / Control Tower / VPC & SG | Cloud IAM / Org Policies / VPC | Entra ID / Landing Zones / NSG |
 
 ---
 
@@ -161,10 +164,11 @@ raios azure enable   # floci-az on port 4577
 | Group | Commands |
 | :--- | :--- |
 | **Environment** | `raios doctor`, `raios version`, `raios console [--port 8080]`, `raios logs <name>`, `raios diagnose <name>` |
-| **Region & Nodes** | `raios region init\|show\|deploy\|status\|destroy [--delete-data]`, `raios node list\|show\|status\|workloads` |
+| **Region & Nodes** | `raios region init\|show\|deploy\|status\|start\|stop\|restart\|destroy [--delete-data]`, `raios node list\|show\|status\|workloads` |
 | **Compute** | `raios compute create\|start\|stop\|ssh\|list\|delete`, `raios app deploy [--image]\|list\|status\|logs\|scale\|restart\|delete`, `raios job create\|schedule\|run\|list\|status\|logs\|delete`, `raios function deploy\|list\|status\|invoke\|logs\|delete` |
 | **Visibility** | `raios compute list`, `raios workload show <name>`, `raios workload events <name>` |
-| **Core Services** | `raios db create\|list\|status\|credentials\|connect\|logs\|restart\|delete`, `raios docdb create\|list\|status\|credentials\|connect\|logs\|restart\|delete`, `raios queue create\|list\|status\|credentials\|send\|receive\|logs\|restart\|delete`, `raios storage create\|list\|status\|credentials\|endpoint\|put\|get\|objects\|rm\|delete`, `raios volume create\|list\|status\|delete` |
+| **Core Services** | `raios db create\|list\|status\|credentials\|connect\|logs\|restart\|delete`, `raios docdb create\|list\|status\|credentials\|connect\|logs\|restart\|delete`, `raios queue create\|list\|status\|credentials\|send\|receive\|logs\|restart\|delete`, `raios storage create\|list\|status\|credentials\|endpoint\|put\|get\|objects\|rm\|delete`, `raios volume create\|list\|status\|delete`, `raios snapshot create\|list\|show\|restore\|export\|import\|delete` |
+| **Networking & Security** | `raios ingress enable\|expose\|list\|delete\|disable`, `raios sg list\|allow\|delete`, `raios ztrust landing-zone deploy\|status\|destroy`, `raios ztrust check\|audit`, `raios metrics enable\|status\|show\|disable` |
 | **Intelligence** | `raios ai enable\|status\|endpoint\|pull\|models\|chat\|disable [--delete-data]` |
 | **Multi-Cloud** | `raios aws enable\|status\|endpoint\|services\|gateway\|disable`, `raios gcp enable\|status\|endpoint\|services\|disable`, `raios azure enable\|status\|endpoint\|services\|disable` |
 
@@ -190,8 +194,8 @@ pytest -v
 
 ## Roadmap
 
-* **`v0.2.0` (Current):** Docker Desktop Kubernetes runtime, Core Services (`compute`, `app`, `job`, `function`, `db`, `docdb`, `queue`, `storage`, `volume`), `Synthetic Bank`, persistent AWS/GCP/Azure Floci compatibility, AWS RDS Protocol Gateway, `RAIOS Intelligence` (Docker Model Runner) + `raios diagnose`, Web Console.
-* **`v0.3.0`:** Ultra-thin **Metrics** (`metrics-server` + Console charts), Local Ingress & DNS (`*.raios.local`), **`RAIOS ZTrust`** (Cedar/OPA Zero-Trust IAM + scoped ServiceAccounts), & **`RAIOS Landing Zone`** (`dev`/`prod`) demo.
+* **`v0.2.0`:** Docker Desktop Kubernetes runtime, Core Services (`compute`, `app`, `job`, `function`, `db`, `docdb`, `queue`, `storage`, `volume`), `Synthetic Bank`, persistent AWS/GCP/Azure Floci compatibility, AWS RDS Protocol Gateway, `RAIOS Intelligence` (Docker Model Runner) + `raios diagnose`, Web Console.
+* **`v0.3.0` (Current):** Region Hibernate/Resume (`start`/`stop`/`restart`), Free SHA-256 **Snapshots & Portable Backups** (`raios snapshot`), Ultra-Thin **Metrics** (`metrics-server` + Console SVG sparklines), **Local Ingress & DNS** (Caddy `*.localhost` / `*.nip.io`), AWS-style **VPC & Security Groups** (`raios sg`), and **`RAIOS ZTrust` + `Landing Zone`** (`dev`/`prod` PSS, default-deny NetworkPolicies, Quotas, RBAC, and live 0–100 Security Audit).
 * **`v0.4.0`:** **`RAIOS Fiber`** (WireGuard/Headscale multi-laptop, multi-region federation).
 
 > The original Hyper-V VM runtime prototype is preserved under Git tag `archive/hyperv-runtime`.

@@ -72,12 +72,35 @@
       overflow-y: auto;
     }
     .nav-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       color: var(--muted);
       font-size: 0.68rem;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      padding: 10px 10px 4px;
+      padding: 9px 10px 4px;
+      cursor: pointer;
+      user-select: none;
     }
+    .nav-label:hover { color: var(--text); }
+    .nav-group.collapsed .nav-group-items { display: none; }
+    .nav-group.collapsed .nav-caret { transform: rotate(-90deg); }
+    .nav-caret { transition: transform 0.15s ease; font-size: 0.72rem; }
+    .nav-search {
+      width: 100%;
+      min-width: 0;
+      margin: 0 0 8px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text);
+    }
+    .nav-search:focus { border-color: var(--accent); outline: none; }
+    .kpi { cursor: pointer; transition: border-color 0.15s ease; }
+    .kpi:hover { border-color: var(--accent); }
     .nav-item {
       display: flex;
       justify-content: space-between;
@@ -302,66 +325,94 @@
       <div class="brand-sub">Local Developer Cloud Runtime</div>
     </div>
     <nav>
-      <div class="nav-label">Platform</div>
-      <button class="nav-item active" data-view="overview" onclick="switchView('overview')">
-        <span>Overview</span><span id="nav-health" class="badge muted">...</span>
-      </button>
-      <button class="nav-item" data-view="operations" onclick="switchView('operations')">
-        <span>Operations</span><span id="cnt-ops" class="nav-count">0</span>
-      </button>
+      <input id="nav-filter" class="nav-search" placeholder="Filter services..." oninput="filterNav(this.value)" />
 
-      <div class="nav-label">Compute</div>
-      <button class="nav-item" data-view="apps" onclick="switchView('apps')">
-        <span>Applications</span><span id="cnt-apps" class="nav-count">0</span>
-      </button>
-      <button class="nav-item" data-view="instances" onclick="switchView('instances')">
-        <span>Instances (VM)</span><span id="cnt-inst" class="nav-count">0</span>
-      </button>
-      <button class="nav-item" data-view="jobs" onclick="switchView('jobs')">
-        <span>Jobs &amp; CronJobs</span><span id="cnt-jobs" class="nav-count">0</span>
-      </button>
-      <button class="nav-item" data-view="functions" onclick="switchView('functions')">
-        <span>Functions (Floci)</span><span id="cnt-fns" class="nav-count">0</span>
-      </button>
+      <div class="nav-group">
+        <div class="nav-label" onclick="toggleGroup(this)"><span>Platform</span><span class="nav-caret">▾</span></div>
+        <div class="nav-group-items">
+          <button class="nav-item active" data-view="overview" onclick="switchView('overview')">
+            <span>Overview</span><span id="nav-health" class="badge muted">...</span>
+          </button>
+          <button class="nav-item" data-view="operations" onclick="switchView('operations')">
+            <span>Operations</span><span id="cnt-ops" class="nav-count">0</span>
+          </button>
+        </div>
+      </div>
 
-      <div class="nav-label">Core Services</div>
-      <button class="nav-item" data-view="databases" onclick="switchView('databases')">
-        <span>PostgreSQL DBs</span><span id="cnt-dbs" class="nav-count">0</span>
-      </button>
-      <button class="nav-item" data-view="docdbs" onclick="switchView('docdbs')">
-        <span>Document DBs (FerretDB)</span><span id="cnt-docdbs" class="nav-count">0</span>
-      </button>
-      <button class="nav-item" data-view="queues" onclick="switchView('queues')">
-        <span>Redis Queues</span><span id="cnt-queues" class="nav-count">0</span>
-      </button>
-      <button class="nav-item" data-view="storage" onclick="switchView('storage')">
-        <span>Storage &amp; Volumes</span><span id="cnt-storage" class="nav-count">0</span>
-      </button>
-      <button class="nav-item" data-view="snapshots" onclick="switchView('snapshots')">
-        <span>Snapshots &amp; Backups</span><span id="cnt-snaps" class="nav-count">0</span>
-      </button>
-      <button class="nav-item" data-view="ingress" onclick="switchView('ingress')">
-        <span>Ingress &amp; DNS</span><span id="nav-ingress" class="badge muted">...</span>
-      </button>
+      <div class="nav-group">
+        <div class="nav-label" onclick="toggleGroup(this)"><span>Compute</span><span class="nav-caret">▾</span></div>
+        <div class="nav-group-items">
+          <button class="nav-item" data-view="apps" onclick="switchView('apps')">
+            <span>Applications</span><span id="cnt-apps" class="nav-count">0</span>
+          </button>
+          <button class="nav-item" data-view="instances" onclick="switchView('instances')">
+            <span>Instances (VM)</span><span id="cnt-inst" class="nav-count">0</span>
+          </button>
+          <button class="nav-item" data-view="jobs" onclick="switchView('jobs')">
+            <span>Jobs &amp; CronJobs</span><span id="cnt-jobs" class="nav-count">0</span>
+          </button>
+          <button class="nav-item" data-view="functions" onclick="switchView('functions')">
+            <span>Functions (Floci)</span><span id="cnt-fns" class="nav-count">0</span>
+          </button>
+        </div>
+      </div>
 
-      <div class="nav-label">Compatibility</div>
-      <button class="nav-item" data-view="aws" onclick="switchView('aws')">
-        <span>AWS / Floci</span><span id="nav-aws" class="badge muted">...</span>
-      </button>
-      <button class="nav-item" data-view="multicloud" onclick="switchView('multicloud')">
-        <span>GCP &amp; Azure</span><span id="nav-mc" class="badge muted">...</span>
-      </button>
+      <div class="nav-group">
+        <div class="nav-label" onclick="toggleGroup(this)"><span>Data &amp; Storage</span><span class="nav-caret">▾</span></div>
+        <div class="nav-group-items">
+          <button class="nav-item" data-view="databases" onclick="switchView('databases')">
+            <span>PostgreSQL DBs</span><span id="cnt-dbs" class="nav-count">0</span>
+          </button>
+          <button class="nav-item" data-view="docdbs" onclick="switchView('docdbs')">
+            <span>Document DBs (FerretDB)</span><span id="cnt-docdbs" class="nav-count">0</span>
+          </button>
+          <button class="nav-item" data-view="queues" onclick="switchView('queues')">
+            <span>Redis Queues</span><span id="cnt-queues" class="nav-count">0</span>
+          </button>
+          <button class="nav-item" data-view="storage" onclick="switchView('storage')">
+            <span>Storage &amp; Volumes</span><span id="cnt-storage" class="nav-count">0</span>
+          </button>
+          <button class="nav-item" data-view="snapshots" onclick="switchView('snapshots')">
+            <span>Snapshots &amp; Backups</span><span id="cnt-snaps" class="nav-count">0</span>
+          </button>
+        </div>
+      </div>
 
-      <div class="nav-label">AI &amp; Observability</div>
-      <button class="nav-item" data-view="ai" onclick="switchView('ai')">
-        <span>Intelligence (AI)</span><span id="nav-ai" class="badge muted">...</span>
-      </button>
-      <button class="nav-item" data-view="metrics" onclick="switchView('metrics')">
-        <span>Metrics (CPU/RAM)</span><span id="nav-metrics" class="badge muted">...</span>
-      </button>
-      <button class="nav-item" data-view="logs" onclick="switchView('logs')">
-        <span>Live Logs</span><span class="nav-count">CLI</span>
-      </button>
+      <div class="nav-group">
+        <div class="nav-label" onclick="toggleGroup(this)"><span>Networking &amp; Security</span><span class="nav-caret">▾</span></div>
+        <div class="nav-group-items">
+          <button class="nav-item" data-view="ingress" onclick="switchView('ingress')">
+            <span>Ingress &amp; DNS</span><span id="nav-ingress" class="badge muted">...</span>
+          </button>
+          <button class="nav-item" data-view="network" onclick="switchView('network')">
+            <span>VPC &amp; Security Groups</span><span id="cnt-sg" class="nav-count">0</span>
+          </button>
+          <button class="nav-item" data-view="ztrust" onclick="switchView('ztrust')">
+            <span>ZTrust &amp; Landing Zone</span><span id="nav-ztrust" class="badge muted">...</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label" onclick="toggleGroup(this)"><span>Cloud &amp; Observability</span><span class="nav-caret">▾</span></div>
+        <div class="nav-group-items">
+          <button class="nav-item" data-view="aws" onclick="switchView('aws')">
+            <span>AWS / Floci</span><span id="nav-aws" class="badge muted">...</span>
+          </button>
+          <button class="nav-item" data-view="multicloud" onclick="switchView('multicloud')">
+            <span>GCP &amp; Azure</span><span id="nav-mc" class="badge muted">...</span>
+          </button>
+          <button class="nav-item" data-view="ai" onclick="switchView('ai')">
+            <span>Intelligence (AI)</span><span id="nav-ai" class="badge muted">...</span>
+          </button>
+          <button class="nav-item" data-view="metrics" onclick="switchView('metrics')">
+            <span>Metrics (CPU/RAM)</span><span id="nav-metrics" class="badge muted">...</span>
+          </button>
+          <button class="nav-item" data-view="logs" onclick="switchView('logs')">
+            <span>Live Logs</span><span class="nav-count">CLI</span>
+          </button>
+        </div>
+      </div>
     </nav>
     <div class="sidebar-foot">
       Control Plane API: <a href="/docs" target="_blank">/docs ↗</a>
@@ -390,32 +441,32 @@
       <!-- OVERVIEW -->
       <div id="view-overview" class="view active">
         <div class="kpi-row">
-          <div class="kpi">
+          <div class="kpi" onclick="switchView('metrics')">
             <div class="kpi-label">Cluster</div>
             <div class="kpi-val" id="kpi-cluster">...</div>
             <div class="kpi-sub" id="kpi-k8s-ver">Kubernetes</div>
           </div>
-          <div class="kpi">
+          <div class="kpi" onclick="switchView('apps')">
             <div class="kpi-label">Applications</div>
             <div class="kpi-val" id="kpi-apps">0</div>
             <div class="kpi-sub">Deployments</div>
           </div>
-          <div class="kpi">
+          <div class="kpi" onclick="switchView('databases')">
             <div class="kpi-label">Databases</div>
             <div class="kpi-val" id="kpi-dbs">0</div>
             <div class="kpi-sub">PostgreSQL (PVC)</div>
           </div>
-          <div class="kpi">
+          <div class="kpi" onclick="switchView('queues')">
             <div class="kpi-label">Queues</div>
             <div class="kpi-val" id="kpi-queues">0</div>
             <div class="kpi-sub">Redis (PVC)</div>
           </div>
-          <div class="kpi">
+          <div class="kpi" onclick="switchView('storage')">
             <div class="kpi-label">Buckets / Vols</div>
             <div class="kpi-val" id="kpi-storage">0</div>
             <div class="kpi-sub">Silo S3 + PVCs</div>
           </div>
-          <div class="kpi">
+          <div class="kpi" onclick="switchView('aws')">
             <div class="kpi-label">AWS Gateway</div>
             <div class="kpi-val" id="kpi-aws">...</div>
             <div class="kpi-sub">Floci + RDS Proxy</div>
@@ -712,6 +763,78 @@
         </section>
       </div>
 
+      <!-- VPC & SECURITY GROUPS -->
+      <div id="view-network" class="view">
+        <section class="card" style="margin-bottom:18px;">
+          <div class="card-header"><h2>Virtual Private Clouds (VPCs / Isolated Namespaces)</h2></div>
+          <div id="vpc-list" class="empty">Loading...</div>
+        </section>
+
+        <section class="card">
+          <div class="card-header"><h2>Security Groups (Inbound Firewall Rules / NetworkPolicies)</h2></div>
+          <div id="sg-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <select id="sg-ns" style="max-width:160px;">
+              <option value="raios-dev">raios-dev</option>
+              <option value="raios-prod">raios-prod</option>
+              <option value="raios-workloads">raios-workloads</option>
+            </select>
+            <input id="sg-src" placeholder="Source app (e.g. synthetic-bank)" />
+            <input id="sg-dst" placeholder="Target service (e.g. raios-db-bank)" />
+            <input id="sg-port" value="5432" style="max-width:100px;" placeholder="Port" />
+            <button class="primary" onclick="createSgRule(this)">+ Add SG Rule</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- RAIOS ZTRUST & LANDING ZONE -->
+      <div id="view-ztrust" class="view">
+        <div class="grid">
+          <section class="card">
+            <div class="card-header">
+              <h2>Landing Zone (dev &amp; prod Isolation)</h2>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span id="zt-score-badge" class="badge muted">...</span>
+                <button class="primary mini" onclick="deployLandingZone(this)">Deploy Landing Zone</button>
+                <button class="danger mini" onclick="openConfirmModal('/ztrust/landing-zone', 'Landing Zone (raios-dev & raios-prod)')">Destroy</button>
+              </div>
+            </div>
+            <div id="zt-lz-list" class="empty">Loading...</div>
+          </section>
+
+          <section class="card">
+            <div class="card-header"><h2>Zero-Trust Policy Simulator</h2></div>
+            <div class="inline-form" style="margin-top:0;">
+              <select id="zt-principal">
+                <option value="dev-deployer">dev-deployer</option>
+                <option value="prod-deployer">prod-deployer</option>
+                <option value="viewer">viewer</option>
+                <option value="workload">workload</option>
+                <option value="admin">admin</option>
+              </select>
+              <select id="zt-action">
+                <option value="deploy">deploy</option>
+                <option value="read">read</option>
+                <option value="snapshot">snapshot</option>
+                <option value="delete">delete</option>
+              </select>
+              <select id="zt-env">
+                <option value="prod">prod</option>
+                <option value="dev">dev</option>
+                <option value="workloads">workloads</option>
+              </select>
+              <button class="primary" onclick="runZTrustCheck(this)">Check Policy</button>
+            </div>
+            <div id="zt-check-result" class="empty" style="margin-top:12px;">Test a principal + action + environment rule above.</div>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="card-header"><h2>Zero-Trust Security Posture Audit</h2></div>
+          <div id="zt-audit-list" class="empty">Loading...</div>
+        </section>
+      </div>
+
       <!-- LIVE LOGS -->
       <div id="view-logs" class="view">
         <section class="card">
@@ -773,15 +896,36 @@
       docdbs: 'Document Databases (FerretDB)',
       snapshots: 'Snapshots & Backups',
       ingress: 'Local Ingress & DNS',
+      network: 'VPC & Security Groups',
       multicloud: 'Multi-Cloud (GCP & Azure)',
       ai: 'RAIOS Intelligence (Local AI)',
       metrics: 'Ultra-Thin Metrics (CPU & RAM)',
+      ztrust: 'RAIOS ZTrust & Landing Zone',
       logs: 'Unified Workload Logs',
       operations: 'Control-Plane Operations',
     };
 
     let autoTimer = null;
     let pendingDelete = null;
+
+    function toggleGroup(labelEl) {
+      const grp = labelEl.closest('.nav-group');
+      if (grp) grp.classList.toggle('collapsed');
+    }
+
+    function filterNav(query) {
+      const q = (query || '').trim().toLowerCase();
+      document.querySelectorAll('.nav-group').forEach(grp => {
+        let visibleCount = 0;
+        grp.querySelectorAll('.nav-item').forEach(item => {
+          const match = !q || item.textContent.toLowerCase().includes(q);
+          item.style.display = match ? '' : 'none';
+          if (match) visibleCount++;
+        });
+        grp.style.display = visibleCount > 0 ? '' : 'none';
+        if (q && visibleCount > 0) grp.classList.remove('collapsed');
+      });
+    }
 
     function switchView(name) {
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -924,7 +1068,7 @@
       const refreshBtn = document.getElementById('refresh-btn');
       refreshBtn.disabled = true;
       try {
-        const [overview, aws, mc, ai, apps, instances, dbs, docdbs, queues, jobs, fns, storage, snaps, metrics, ingress, ops] = await Promise.all([
+        const [overview, aws, mc, ai, apps, instances, dbs, docdbs, queues, jobs, fns, storage, snaps, metrics, ingress, ztrust, net, ops] = await Promise.all([
           api('/platform/overview'),
           api('/aws/status'),
           api('/multicloud/status'),
@@ -940,6 +1084,8 @@
           api('/snapshots').catch(() => ([])),
           api('/metrics/live').catch(() => ({ ready: false, nodes: [], pods: [], totals: {}, history: [] })),
           api('/ingress').catch(() => ({ enabled: false, ready: false, state: 'Disabled', port: 8090, routes: [] })),
+          api('/ztrust/audit').catch(() => ({ score: 0, grade: '-', landing_zone: { environments: [], ready: false }, checks: [] })),
+          api('/network/security-groups').catch(() => ({ vpcs: [], security_groups: [] })),
           api('/operations'),
         ]);
 
@@ -1000,6 +1146,43 @@
         const mState = metrics.ready ? 'Ready' : 'Off';
         document.getElementById('nav-metrics').className = `badge ${metrics.ready ? 'ready' : 'muted'}`;
         document.getElementById('nav-metrics').textContent = mState;
+
+        const zScore = ztrust.score || 0;
+        const zClass = zScore >= 75 ? 'ready' : (zScore >= 50 ? 'starting' : 'degraded');
+        document.getElementById('nav-ztrust').className = `badge ${zClass}`;
+        document.getElementById('nav-ztrust').textContent = `${zScore}/100`;
+        document.getElementById('zt-score-badge').className = `badge ${zClass}`;
+        document.getElementById('zt-score-badge').textContent = `Score ${zScore}/100 (${ztrust.grade || '-'})`;
+
+        const lzEnvs = (ztrust.landing_zone || {}).environments || [];
+        document.getElementById('zt-lz-list').innerHTML = lzEnvs.length
+          ? `<table><tr><th>Env</th><th>Namespace</th><th>PSS</th><th>NetPol</th><th>Quotas</th><th>RBAC</th><th>State</th></tr>${lzEnvs.map(e =>
+              `<tr><td class="mono">${e.env}</td><td class="mono">${e.namespace}</td><td class="mono">${e.pss_enforce}</td><td>${e.network_policies}</td><td>${e.quotas}</td><td>${e.rbac_roles}</td><td>${badge(e.deployed ? 'Ready' : 'Disabled')}</td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">Landing Zone not deployed. Click <strong>Deploy Landing Zone</strong>.</div>';
+
+        const zChecks = ztrust.checks || [];
+        document.getElementById('zt-audit-list').innerHTML = zChecks.length
+          ? `<table><tr><th>ID</th><th>Control</th><th>Status</th><th>Details</th></tr>${zChecks.map(c =>
+              `<tr><td class="mono">${c.id}</td><td>${c.control}</td><td><span class="badge ${c.status === 'PASS' ? 'ready' : (c.status === 'WARN' ? 'starting' : 'degraded')}">${c.status}</span></td><td style="color:var(--muted);">${c.detail}</td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No audit data.</div>';
+
+        const vpcs = net.vpcs || [];
+        const sgs = net.security_groups || [];
+        document.getElementById('cnt-sg').textContent = sgs.length;
+        document.getElementById('vpc-list').innerHTML = vpcs.length
+          ? `<table><tr><th>VPC / Namespace</th><th>Type</th><th>Isolation</th><th>Pods</th><th>SG Rules</th></tr>${vpcs.map(v =>
+              `<tr><td class="mono">${v.name}</td><td>${v.type}</td><td><span class="badge ${v.isolation === 'Default-Deny' ? 'ready' : 'muted'}">${v.isolation}</span></td><td>${v.pods}</td><td>${v.security_groups}</td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No VPC namespaces detected.</div>';
+
+        document.getElementById('sg-list').innerHTML = sgs.length
+          ? `<table><tr><th>VPC</th><th>Security Group Rule</th><th>Action</th><th>Source</th><th>Target</th><th>Ports</th><th></th></tr>${sgs.map(r =>
+              `<tr><td class="mono">${r.namespace}</td><td class="mono">${r.name}</td><td><span class="badge ${r.action === 'DENY' ? 'degraded' : 'ready'}">${r.action}</span></td><td class="mono">${r.source}</td><td class="mono">${r.target}</td><td class="mono">${r.ports}</td>
+               <td><button class="danger mini" onclick="openConfirmModal('/network/security-groups/${r.namespace}/${r.name}', 'SG rule ${r.name}')">Delete</button></td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No Security Group rules yet. Deploy the Landing Zone or add a rule below.</div>';
         document.getElementById('metrics-badge').className = `badge ${metrics.ready ? 'ready' : 'muted'}`;
         document.getElementById('metrics-badge').textContent = metrics.ready ? 'Ready (~30 MiB)' : 'Disabled';
 
@@ -1335,6 +1518,58 @@
           notify(labels[action] || `Region ${action} triggered`, 'ok');
           refreshAll();
         } catch (err) { notify(`Region ${action} failed: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function createSgRule(btn) {
+      const namespace = document.getElementById('sg-ns').value;
+      const source = document.getElementById('sg-src').value.trim();
+      const target = document.getElementById('sg-dst').value.trim();
+      const port = parseInt(document.getElementById('sg-port').value.trim() || '5432', 10);
+      if (!source || !target) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/network/security-groups', {
+            method: 'POST',
+            body: JSON.stringify({ namespace, source, target, port }),
+          });
+          document.getElementById('sg-src').value = '';
+          document.getElementById('sg-dst').value = '';
+          notify(`Added SG rule: ${source} -> ${target}:${port} (${namespace})`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function deployLandingZone(btn) {
+      await withBusy(btn, async () => {
+        try {
+          await api('/ztrust/landing-zone', { method: 'POST' });
+          notify('Deployed RAIOS ZTrust Landing Zone (raios-dev & raios-prod)!', 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function runZTrustCheck(btn) {
+      const principal = document.getElementById('zt-principal').value;
+      const action = document.getElementById('zt-action').value;
+      const environment = document.getElementById('zt-env').value;
+      await withBusy(btn, async () => {
+        try {
+          const res = await api('/ztrust/check', {
+            method: 'POST',
+            body: JSON.stringify({ principal, action, environment }),
+          });
+          const cls = res.decision === 'ALLOW' ? 'ready' : 'degraded';
+          document.getElementById('zt-check-result').innerHTML = `
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+              <span class="badge ${cls}">${res.decision}</span>
+              <span class="mono">${res.principal} &rarr; ${res.action} (${res.environment})</span>
+            </div>
+            <div style="color:var(--muted);font-size:0.84rem;">${res.reason}</div>
+          `;
+        } catch (err) { notify(`Policy check failed: ${err.message}`, 'err'); }
       });
     }
 

@@ -150,6 +150,7 @@ from raioscli.control.multicloud import (
     cloud_services,
     cloud_status,
 )
+from raioscli.control.network import sg_allow, sg_delete, sg_list
 from raioscli.control.node import (
     node_list,
     node_show,
@@ -166,6 +167,13 @@ from raioscli.control.visibility import (
     unified_logs,
     workload_events,
     workload_show,
+)
+from raioscli.control.ztrust import (
+    landing_zone_deploy,
+    landing_zone_destroy,
+    landing_zone_status,
+    ztrust_audit,
+    ztrust_check,
 )
 
 
@@ -212,6 +220,19 @@ metrics_app = typer.Typer(
 )
 ingress_app = typer.Typer(
     help="Local Ingress & DNS (*.localhost / *.127.0.0.1.nip.io / *.raios.local) via Caddy.",
+    no_args_is_help=True,
+)
+ztrust_app = typer.Typer(
+    help="RAIOS ZTrust: Zero-Trust IAM, Policy Checks, Security Audit, and dev/prod Landing Zone.",
+    no_args_is_help=True,
+)
+lz_app = typer.Typer(
+    help="Manage isolated dev/prod Landing Zone namespaces (PSS, NetworkPolicies, Quotas, RBAC).",
+    no_args_is_help=True,
+)
+ztrust_app.add_typer(lz_app, name="landing-zone")
+sg_app = typer.Typer(
+    help="Manage AWS-style VPC & Security Group NetworkPolicy rules.",
     no_args_is_help=True,
 )
 storage_app = typer.Typer(
@@ -265,6 +286,8 @@ app.add_typer(volume_app, name="volume")
 app.add_typer(snapshot_app, name="snapshot")
 app.add_typer(metrics_app, name="metrics")
 app.add_typer(ingress_app, name="ingress")
+app.add_typer(ztrust_app, name="ztrust")
+app.add_typer(sg_app, name="sg")
 app.add_typer(storage_app, name="storage")
 app.add_typer(ai_app, name="ai")
 app.add_typer(aws_app, name="aws")
@@ -1180,6 +1203,88 @@ def ingress_delete_cmd(
 def ingress_disable_cmd() -> None:
     """Remove Caddy Local Ingress from raios-system."""
     ingress_disable()
+
+
+# --------------------------------------------------
+# RAIOS ZTrust & Landing Zone (Zero-Trust IAM + dev/prod)
+# --------------------------------------------------
+
+
+@lz_app.command("deploy")
+def lz_deploy_cmd() -> None:
+    """Deploy isolated raios-dev & raios-prod Landing Zone (PSS, NetworkPolicies, Quotas, RBAC)."""
+    landing_zone_deploy()
+
+
+@lz_app.command("status")
+def lz_status_cmd() -> None:
+    """Show Landing Zone environment status and guardrails."""
+    data = landing_zone_status()
+    print("\nRAIOS ZTRUST LANDING ZONE STATUS")
+    print("----------------------------------------------------------------------------")
+    print(f"{'Env':<8}{'Namespace':<14}{'State':<12}{'PSS':<12}{'NetPol':<9}{'Quotas':<9}{'Roles'}")
+    print("----------------------------------------------------------------------------")
+    for e in data["environments"]:
+        st = "Active" if e["deployed"] else "Not Deployed"
+        print(
+            f"{e['env']:<8}{e['namespace']:<14}{st:<12}{e['pss_enforce']:<12}"
+            f"{e['network_policies']:<9}{e['quotas']:<9}{e['rbac_roles']}"
+        )
+    print("")
+
+
+@lz_app.command("destroy")
+def lz_destroy_cmd() -> None:
+    """Remove raios-dev and raios-prod Landing Zone namespaces."""
+    landing_zone_destroy()
+
+
+@ztrust_app.command("check")
+def ztrust_check_cmd(
+    principal: str = typer.Argument(..., help="Principal (dev-deployer, prod-deployer, viewer, workload, admin)"),
+    action: str = typer.Argument(..., help="Action (read, deploy, snapshot, delete, exec)"),
+    env: str = typer.Argument(..., help="Target environment (dev, prod, workloads, system)"),
+) -> None:
+    """Evaluate a Zero-Trust policy decision (ALLOW / DENY)."""
+    ztrust_check(principal, action, env)
+
+
+@ztrust_app.command("audit")
+def ztrust_audit_cmd() -> None:
+    """Run a live Zero-Trust security posture audit (0-100 score)."""
+    ztrust_audit()
+
+
+# --------------------------------------------------
+# VPC & Security Groups (Kubernetes NetworkPolicies)
+# --------------------------------------------------
+
+
+@sg_app.command("list")
+def sg_list_cmd() -> None:
+    """List RAIOS VPC environments and Security Group rules."""
+    sg_list()
+
+
+@sg_app.command("allow")
+def sg_allow_cmd(
+    source: str = typer.Argument(..., help="Source workload label (e.g. synthetic-bank)"),
+    target: str = typer.Argument(..., help="Target workload label (e.g. raios-db-bank)"),
+    port: int = typer.Option(..., "--port", help="Allowed TCP/UDP port (e.g. 5432, 6379, 8000)."),
+    namespace: str = typer.Option("raios-workloads", "--namespace", "-n", help="Target VPC / namespace."),
+    protocol: str = typer.Option("TCP", "--protocol", help="Protocol (TCP or UDP)."),
+) -> None:
+    """Create an inbound Security Group allow rule between two workloads."""
+    sg_allow(source, target, port=port, namespace=namespace, protocol=protocol)
+
+
+@sg_app.command("delete")
+def sg_delete_cmd(
+    name: str = typer.Argument(..., help="Security Group rule name (e.g. raios-sg-app-to-db-5432)"),
+    namespace: str = typer.Option("raios-workloads", "--namespace", "-n", help="VPC / namespace."),
+) -> None:
+    """Delete a Security Group NetworkPolicy rule."""
+    sg_delete(name, namespace=namespace)
 
 
 # --------------------------------------------------

@@ -94,3 +94,27 @@ services:
     gcp: cloud_dns
     azure: azure_dns
     raios: ingress
+
+  iam:
+    aws: iam
+    gcp: cloud_iam
+    azure: entra_id_rbac
+    raios: ztrust
+
+  landing_zone:
+    aws: control_tower
+    gcp: organization_policies
+    azure: landing_zones
+    raios: ztrust
+
+  vpc:
+    aws: vpc
+    gcp: vpc_network
+    azure: vnet
+    raios: ztrust
+
+  security_group:
+    aws: security_groups
+    gcp: firewall_rules
+    azure: nsg
+    raios: sg
