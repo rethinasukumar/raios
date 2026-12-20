@@ -1186,7 +1186,7 @@
       hBadge.className = 'badge ready';
       hBadge.textContent = 'SHA-256';
       document.getElementById('diag-body').innerHTML = '<div class="empty">Loading manifest...</div>';
-      document.getElementById('diag-modal').classList.add('open');
+      document.getElementById('diagnose-modal').classList.add('open');
       try {
         const s = await api(`/snapshots/${encodeURIComponent(name)}`);
         const rows = (s.files || []).map(f =>
