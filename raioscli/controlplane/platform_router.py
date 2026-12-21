@@ -1,12 +1,16 @@
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+import hmac
 import json
+from pathlib import Path
+import tempfile
 from threading import RLock
 import time
 from typing import Any, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Header, HTTPException, status
 from pydantic import BaseModel, Field
 import typer
 
@@ -38,6 +42,15 @@ from raioscli.control.compute import (
 from raioscli.control.db import db_create, db_delete
 from raioscli.control.diagnose import build_diagnosis_report
 from raioscli.control.docdb import FERRETDB_PORT, docdb_create, docdb_delete
+from raioscli.control.fiber import (
+    fiber_failover,
+    fiber_init,
+    fiber_peer_add,
+    fiber_peer_remove,
+    fiber_status_data,
+    get_local_fiber_token,
+    local_fiber_identity,
+)
 from raioscli.control.function import function_delete, function_deploy
 from raioscli.control.iam import (
     iam_role_create,
@@ -76,6 +89,7 @@ from raioscli.control.snapshot import (
     _format_bytes,
     snapshot_create,
     snapshot_delete,
+    snapshot_import,
     snapshot_restore,
     snapshot_show,
     snapshots_root,
@@ -289,6 +303,24 @@ class IamUserRequest(BaseModel):
 class IamRoleRequest(BaseModel):
     name: str = Field(min_length=1)
     actions: list[str] = Field(min_length=1)
+
+
+class FiberPeerRequest(BaseModel):
+    region: str = Field(min_length=1)
+    url: str = Field(min_length=1)
+    token: str = Field(min_length=1)
+
+
+class FiberFailoverRequest(BaseModel):
+    app_name: str = Field(min_length=1)
+    to_region: str = Field(min_length=1)
+
+
+class FiberReceiveBackupRequest(BaseModel):
+    snapshot_name: str = Field(min_length=1)
+    archive_b64: str = Field(min_length=1)
+    restore: bool = True
+    deploy_app: str | None = None
 
 
 # --------------------------------------------------
@@ -1315,6 +1347,117 @@ def delete_snapshot_api(name: str) -> OperationRecord:
 
 
 # --------------------------------------------------
+# RAIOS Fiber API (/fiber — Multi-Laptop Federation)
+# --------------------------------------------------
+
+
+def _verify_fiber_bearer(authorization: str | None) -> None:
+    expected = get_local_fiber_token()
+    if not expected:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="RAIOS Fiber is not initialized on this node (run 'raios fiber init').",
+        )
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing Fiber Bearer token.",
+        )
+    provided = authorization[7:].strip()
+    if not hmac.compare_digest(provided, expected):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid Fiber Bearer token.",
+        )
+
+
+@router.get("/fiber/identity", tags=["federation"])
+def get_fiber_identity_api() -> dict[str, Any]:
+    return local_fiber_identity()
+
+
+@router.get("/fiber/status", tags=["federation"])
+def get_fiber_status_api() -> dict[str, Any]:
+    return fiber_status_data()
+
+
+@router.post("/fiber/init", tags=["federation"])
+def init_fiber_api(rotate: bool = False) -> dict[str, Any]:
+    _invalidate_console_cache()
+    return fiber_init(rotate_token=rotate)
+
+
+@router.post("/fiber/peers", response_model=OperationRecord, status_code=201, tags=["federation"])
+def add_fiber_peer_api(req: FiberPeerRequest) -> OperationRecord:
+    return _run_tracked(
+        "fiber-peer",
+        req.region,
+        "add",
+        lambda: fiber_peer_add(req.region, req.url, token=req.token),
+    )
+
+
+@router.delete("/fiber/peers/{region}", response_model=OperationRecord, tags=["federation"])
+def remove_fiber_peer_api(region: str) -> OperationRecord:
+    return _run_tracked(
+        "fiber-peer",
+        region,
+        "remove",
+        lambda: fiber_peer_remove(region),
+    )
+
+
+@router.post("/fiber/failover", response_model=OperationRecord, tags=["federation"])
+def trigger_fiber_failover_api(req: FiberFailoverRequest) -> OperationRecord:
+    return _run_tracked(
+        "fiber-failover",
+        f"{req.app_name}->{req.to_region}",
+        "failover",
+        lambda: fiber_failover(req.app_name, to_region=req.to_region),
+    )
+
+
+@router.post("/fiber/remote-deploy", response_model=OperationRecord, status_code=201, tags=["federation"])
+def receive_fiber_remote_deploy_api(
+    req: AppCreateRequest,
+    authorization: str | None = Header(default=None),
+) -> OperationRecord:
+    _verify_fiber_bearer(authorization)
+    return _run_tracked(
+        "fiber-app",
+        req.name,
+        "remote-deploy",
+        lambda: app_deploy(req.name, image=req.image, port=req.port, replicas=req.replicas, wait=False),
+    )
+
+
+@router.post("/fiber/receive-backup", response_model=OperationRecord, status_code=201, tags=["federation"])
+def receive_fiber_backup_api(
+    req: FiberReceiveBackupRequest,
+    authorization: str | None = Header(default=None),
+) -> OperationRecord:
+    _verify_fiber_bearer(authorization)
+
+    def _apply_remote_backup() -> None:
+        raw_bytes = base64.b64decode(req.archive_b64.encode("ascii"))
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            arc_path = Path(tmp_dir) / f"{req.snapshot_name}.tar.gz"
+            arc_path.write_bytes(raw_bytes)
+            snapshot_import(str(arc_path), name=req.snapshot_name, overwrite=True)
+        if req.deploy_app:
+            app_deploy(req.deploy_app, wait=False)
+        if req.restore:
+            snapshot_restore(req.snapshot_name)
+
+    return _run_tracked(
+        "fiber-backup",
+        req.snapshot_name,
+        "receive-restore",
+        _apply_remote_backup,
+    )
+
+
+# --------------------------------------------------
 # Operations API (/operations, /operations/{id})
 # --------------------------------------------------
 
@@ -1382,6 +1525,7 @@ def get_console_snapshot(fresh: bool = False) -> dict[str, Any]:
         "iamUsers": (list_iam_users_api, []),
         "iamRoles": (list_iam_roles_api, []),
         "net": (get_vpc_security_groups_api, {"vpcs": [], "security_groups": []}),
+        "fiber": (get_fiber_status_api, {"local": {}, "peers": []}),
     }
 
     payload: dict[str, Any] = {}

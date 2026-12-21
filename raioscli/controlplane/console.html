@@ -402,6 +402,9 @@
           <button class="nav-item" data-view="multicloud" onclick="switchView('multicloud')">
             <span>GCP &amp; Azure</span><span id="nav-mc" class="badge muted">...</span>
           </button>
+          <button class="nav-item" data-view="fiber" onclick="switchView('fiber')">
+            <span>RAIOS Fiber (Mesh)</span><span id="nav-fiber" class="badge muted">0</span>
+          </button>
           <button class="nav-item" data-view="ai" onclick="switchView('ai')">
             <span>Intelligence (AI)</span><span id="nav-ai" class="badge muted">...</span>
           </button>
@@ -680,6 +683,43 @@
         </section>
       </div>
 
+      <!-- RAIOS FIBER (MULTI-LAPTOP FEDERATION) -->
+      <div id="view-fiber" class="view">
+        <div class="grid">
+          <section class="card">
+            <div class="card-header">
+              <h2>Local Fiber Node (WireGuard / Tailscale / Headscale)</h2>
+              <button class="primary mini" onclick="initFiber(this)">Init / Show Token</button>
+            </div>
+            <div id="fiber-local-kv" class="kv"></div>
+            <div id="fiber-token-box" style="margin-top:10px;display:none;" class="mono"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-header"><h2>Cross-Region Failover (amd64 &harr; arm64)</h2></div>
+            <div class="inline-form" style="margin-top:0;">
+              <input id="fiber-fo-app" value="synthetic-bank" placeholder="App (e.g. synthetic-bank)" />
+              <select id="fiber-fo-peer"></select>
+              <button class="primary" onclick="runFiberFailover(this)">Failover Now</button>
+            </div>
+            <div class="empty" style="margin-top:10px;">
+              Captures an arch-independent SHA-256 snapshot (<code>pg_dump</code> / RDB / Floci JSON), streams over Fiber mesh, verifies checksums, and restores on the target laptop.
+            </div>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="card-header"><h2>Federated Peer Regions</h2></div>
+          <div id="fiber-peers-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <input id="fiber-peer-region" placeholder="Peer region (e.g. us-west-1)" style="max-width:170px;" />
+            <input id="fiber-peer-url" placeholder="Mesh URL (e.g. http://100.64.0.11:8080)" />
+            <input id="fiber-peer-token" placeholder="Peer Fiber Bearer Token" />
+            <button class="primary" onclick="addFiberPeer(this)">+ Add Peer</button>
+          </div>
+        </section>
+      </div>
+
       <!-- MULTI-CLOUD (GCP & AZURE) -->
       <div id="view-multicloud" class="view">
         <div class="grid">
@@ -927,6 +967,7 @@
       ingress: 'Local Ingress & DNS',
       network: 'VPC & Security Groups',
       multicloud: 'Multi-Cloud (GCP & Azure)',
+      fiber: 'RAIOS Fiber (Multi-Laptop Federation)',
       ai: 'RAIOS Intelligence (Local AI)',
       metrics: 'Ultra-Thin Metrics (CPU & RAM)',
       ztrust: 'RAIOS ZTrust & Landing Zone',
@@ -1136,6 +1177,7 @@
         iamUsers = [],
         iamRoles = [],
         net = { vpcs: [], security_groups: [] },
+        fiber = { local: {}, peers: [] },
         ops = [],
       } = snap;
 
@@ -1441,6 +1483,34 @@
           <div class="k">RDS Interception</div><div>Enabled (creates Kubernetes PostgreSQL via RuntimeProvider)</div>
         `;
 
+        const fLoc = fiber.local || {};
+        const fPeers = fiber.peers || [];
+        const onlinePeers = fPeers.filter(p => p.state === 'Online').length;
+        document.getElementById('nav-fiber').className = `badge ${onlinePeers > 0 ? 'ready' : 'muted'}`;
+        document.getElementById('nav-fiber').textContent = `${onlinePeers}/${fPeers.length}`;
+        document.getElementById('fiber-local-kv').innerHTML = `
+          <div class="k">Local Region</div><div class="mono">${fLoc.region || '-'}</div>
+          <div class="k">OS / Arch</div><div class="mono">${fLoc.os || '-'} / ${fLoc.arch || '-'}</div>
+          <div class="k">Mesh IP</div><div>${endpointHtml(fLoc.mesh_ip)}</div>
+          <div class="k">Zero-Trust Auth</div><div>${badge(fLoc.auth_enabled ? 'Ready' : 'Pending')}</div>
+        `;
+        const foSel = document.getElementById('fiber-fo-peer');
+        const curFo = foSel.value;
+        foSel.innerHTML = fPeers.length
+          ? fPeers.map(p => `<option value="${p.region}">${p.region} (${p.os}/${p.arch} • ${p.state})</option>`).join('')
+          : '<option value="">No peer regions</option>';
+        if (fPeers.some(p => p.region === curFo)) foSel.value = curFo;
+
+        document.getElementById('fiber-peers-list').innerHTML = fPeers.length
+          ? `<table><tr><th>Region</th><th>OS / Arch</th><th>Latency</th><th>Workloads</th><th>State</th><th>Endpoint</th><th></th></tr>${fPeers.map(p =>
+              `<tr><td class="mono">${p.region}</td><td class="mono">${p.os}/${p.arch}${p.cross_arch ? ' <span class="badge starting">cross-arch</span>' : ''}</td>
+               <td class="mono">${p.latency_ms != null ? p.latency_ms + 'ms' : '-'}</td><td>${p.workloads || 0}</td>
+               <td><span class="badge ${p.state === 'Online' ? 'ready' : 'degraded'}">${p.state}</span></td>
+               <td class="mono">${p.url}</td>
+               <td><button class="danger mini" onclick="openConfirmModal('/fiber/peers/${p.region}', 'Fiber peer ${p.region}')">Remove</button></td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No peer laptops connected yet. Run <span class="mono">raios fiber init</span> on your Mac/second laptop and add it below.</div>';
+
         const opsHtml = ops.length
           ? `<table><tr><th>Action</th><th>Resource</th><th>State</th><th>Message</th></tr>${ops.map(o =>
               `<tr><td>${o.action}</td><td class="mono">${o.resource_type}/${o.resource_name}</td><td>${badge(o.state)}</td><td>${o.message}</td></tr>`
@@ -1592,6 +1662,49 @@
           notify(labels[action] || `Region ${action} triggered`, 'ok');
           refreshAll();
         } catch (err) { notify(`Region ${action} failed: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function initFiber(btn) {
+      await withBusy(btn, async () => {
+        try {
+          const res = await api('/fiber/init', { method: 'POST' });
+          const box = document.getElementById('fiber-token-box');
+          box.style.display = 'block';
+          box.innerHTML = `Pair command:<br/><span style="color:var(--accent);">raios fiber peer add ${res.region} ${res.endpoint} --token ${res.token}</span>`;
+          notify('RAIOS Fiber initialized!', 'ok');
+          refreshAll(true);
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function addFiberPeer(btn) {
+      const region = document.getElementById('fiber-peer-region').value.trim();
+      const url = document.getElementById('fiber-peer-url').value.trim();
+      const token = document.getElementById('fiber-peer-token').value.trim();
+      if (!region || !url || !token) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/fiber/peers', { method: 'POST', body: JSON.stringify({ region, url, token }) });
+          document.getElementById('fiber-peer-region').value = '';
+          document.getElementById('fiber-peer-url').value = '';
+          document.getElementById('fiber-peer-token').value = '';
+          notify(`Added Fiber peer '${region}'`, 'ok');
+          refreshAll(true);
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function runFiberFailover(btn) {
+      const app_name = document.getElementById('fiber-fo-app').value.trim();
+      const to_region = document.getElementById('fiber-fo-peer').value;
+      if (!app_name || !to_region) { notify('Select a target peer region first.', 'err'); return; }
+      await withBusy(btn, async () => {
+        try {
+          await api('/fiber/failover', { method: 'POST', body: JSON.stringify({ app_name, to_region }) }, 180000);
+          notify(`Failed over '${app_name}' to '${to_region}'!`, 'ok');
+          refreshAll(true);
+        } catch (err) { notify(`Failover failed: ${err.message}`, 'err'); }
       });
     }
 

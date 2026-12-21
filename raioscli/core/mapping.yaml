@@ -118,3 +118,9 @@ services:
     gcp: firewall_rules
     azure: nsg
     raios: sg
+
+  federation:
+    aws: transit_gateway_global
+    gcp: cloud_interconnect
+    azure: virtual_wan
+    raios: fiber

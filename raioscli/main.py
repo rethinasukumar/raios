@@ -119,6 +119,14 @@ from raioscli.control.deploy import deploy_region
 from raioscli.control.destroy import region_destroy
 from raioscli.control.diagnose import DEFAULT_DIAGNOSE_MODEL, diagnose_workload
 from raioscli.control.doctor import doctor as run_doctor
+from raioscli.control.fiber import (
+    fiber_failover,
+    fiber_init,
+    fiber_peer_add,
+    fiber_peer_remove,
+    fiber_remote_deploy,
+    fiber_status,
+)
 from raioscli.control.iam import (
     iam_role_assign,
     iam_role_create,
@@ -258,6 +266,15 @@ iam_role_app = typer.Typer(
 )
 iam_app.add_typer(iam_user_app, name="user")
 iam_app.add_typer(iam_role_app, name="role")
+fiber_app = typer.Typer(
+    help="RAIOS Fiber: Multi-laptop WireGuard/Tailscale/Headscale federation & cross-arch failover.",
+    no_args_is_help=True,
+)
+fiber_peer_app = typer.Typer(
+    help="Register, list, and remove remote RAIOS Fiber peer regions.",
+    no_args_is_help=True,
+)
+fiber_app.add_typer(fiber_peer_app, name="peer")
 storage_app = typer.Typer(
     help="Manage S3-compatible MinIO object storage buckets and objects.",
     no_args_is_help=True,
@@ -312,6 +329,7 @@ app.add_typer(ingress_app, name="ingress")
 app.add_typer(ztrust_app, name="ztrust")
 app.add_typer(sg_app, name="sg")
 app.add_typer(iam_app, name="iam")
+app.add_typer(fiber_app, name="fiber")
 app.add_typer(storage_app, name="storage")
 app.add_typer(ai_app, name="ai")
 app.add_typer(aws_app, name="aws")
@@ -1380,6 +1398,71 @@ def iam_role_delete_cmd(
 ) -> None:
     """Delete a custom RAIOS IAM role."""
     iam_role_delete(name)
+
+
+# --------------------------------------------------
+# RAIOS Fiber (Multi-Laptop Federation & Failover)
+# --------------------------------------------------
+
+
+@fiber_app.command("init")
+def fiber_init_cmd(
+    port: int = typer.Option(8080, "--port", help="Control Plane port exposed over mesh."),
+    rotate: bool = typer.Option(False, "--rotate", help="Rotate the local Zero-Trust Fiber bearer token."),
+) -> None:
+    """Initialize RAIOS Fiber identity, mesh IP, and Zero-Trust bearer token."""
+    fiber_init(port=port, rotate_token=rotate)
+
+
+@fiber_app.command("status")
+def fiber_status_cmd() -> None:
+    """Show local region & live health/latency/arch of all federated peer laptops."""
+    fiber_status()
+
+
+@fiber_peer_app.command("add")
+def fiber_peer_add_cmd(
+    region: str = typer.Argument(..., help="Remote region name (e.g. us-west-1)"),
+    url: str = typer.Argument(..., help="Remote Control Plane URL (e.g. http://100.64.0.11:8080)"),
+    token: str = typer.Option(..., "--token", help="Zero-Trust Fiber bearer token from the remote laptop."),
+) -> None:
+    """Register a remote laptop (Mac ARM / Windows / Linux) as a federated RAIOS region."""
+    fiber_peer_add(region, url, token=token)
+
+
+@fiber_peer_app.command("list")
+def fiber_peer_list_cmd() -> None:
+    """List federated RAIOS Fiber peer regions."""
+    fiber_status()
+
+
+@fiber_peer_app.command("remove")
+def fiber_peer_remove_cmd(
+    region: str = typer.Argument(..., help="Peer region name to remove"),
+) -> None:
+    """Remove a federated RAIOS Fiber peer region."""
+    fiber_peer_remove(region)
+
+
+@fiber_app.command("deploy")
+def fiber_deploy_cmd(
+    app_name: str = typer.Argument(..., help="App name (e.g. synthetic-bank, hello, or custom name)"),
+    region: str = typer.Option(..., "--region", help="Target federated peer region (e.g. us-west-1)."),
+    image: Optional[str] = typer.Option(None, "--image", help="Optional custom Docker image (use multi-arch buildx for amd64/arm64)."),
+    port: int = typer.Option(80, "--port", help="Container port for custom image deployments."),
+) -> None:
+    """Deploy an application onto a remote federated RAIOS Fiber laptop."""
+    fiber_remote_deploy(app_name, region=region, image=image, port=port)
+
+
+@fiber_app.command("failover")
+def fiber_failover_cmd(
+    app_name: str = typer.Argument(..., help="Workload to fail over (e.g. synthetic-bank)"),
+    to_region: str = typer.Option(..., "--to", help="Target peer region (e.g. us-west-1)."),
+    snapshot: Optional[str] = typer.Option(None, "--snapshot", help="Optional custom snapshot ID."),
+) -> None:
+    """Snapshot locally, stream over RAIOS Fiber, verify SHA-256, and restore on a peer region."""
+    fiber_failover(app_name, to_region=to_region, snapshot_name=snapshot)
 
 
 # --------------------------------------------------
