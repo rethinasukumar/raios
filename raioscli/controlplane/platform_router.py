@@ -24,7 +24,7 @@ from raioscli.control.ai import (
     dmr_available,
     dmr_list_model_names,
 )
-from raioscli.control.app import APP_CATALOG, app_delete, app_deploy
+from raioscli.control.app import APP_CATALOG, app_delete, app_deploy, app_scale
 from raioscli.control.aws import (
     FLOCI_IMAGE,
     FLOCI_RESOURCE_NAME,
@@ -314,6 +314,11 @@ class FiberPeerRequest(BaseModel):
 class FiberFailoverRequest(BaseModel):
     app_name: str = Field(min_length=1)
     to_region: str = Field(min_length=1)
+
+
+class FiberScaleRequest(BaseModel):
+    name: str = Field(min_length=1)
+    replicas: int = Field(ge=0)
 
 
 class FiberReceiveBackupRequest(BaseModel):
@@ -1428,6 +1433,20 @@ def receive_fiber_remote_deploy_api(
         req.name,
         "remote-deploy",
         lambda: app_deploy(req.name, image=req.image, port=req.port, replicas=req.replicas, wait=False),
+    )
+
+
+@router.post("/fiber/remote-scale", response_model=OperationRecord, tags=["federation"])
+def receive_fiber_remote_scale_api(
+    req: FiberScaleRequest,
+    authorization: str | None = Header(default=None),
+) -> OperationRecord:
+    _verify_fiber_bearer(authorization)
+    return _run_tracked(
+        "fiber-scale",
+        req.name,
+        f"scale-{req.replicas}",
+        lambda: app_scale(req.name, replicas=req.replicas),
     )
 
 

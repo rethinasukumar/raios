@@ -53,13 +53,27 @@ def render_caddyfile(routes: dict[str, dict[str, Any]], *, listen_port: int = IN
     for name in sorted(routes):
         r = routes[name]
         upstream = r["upstream"]
+        peer_upstreams: list[str] = r.get("peer_upstreams") or []
+        policy = (r.get("policy") or "failover").lower()
+        health_path = r.get("health_path") or "/health"
         hosts = [
             f"http://{name}.{NIP_DOMAIN}:{listen_port}",
             f"http://{name}.{LOCAL_DOMAIN}:{listen_port}",
             f"http://{name}.localhost:{listen_port}",
         ]
         lines.append(f"{', '.join(hosts)} {{")
-        lines.append(f"    reverse_proxy {upstream}")
+        if peer_upstreams:
+            all_upstreams = " ".join([upstream, *peer_upstreams])
+            lb_policy = "round_robin" if policy == "round_robin" else "first"
+            lines.append(f"    reverse_proxy {all_upstreams} {{")
+            lines.append(f"        lb_policy {lb_policy}")
+            lines.append(f"        health_uri {health_path}")
+            lines.append("        health_interval 5s")
+            lines.append("        health_timeout 3s")
+            lines.append("        fail_duration 10s")
+            lines.append("    }")
+        else:
+            lines.append(f"    reverse_proxy {upstream}")
         lines.append("}")
         lines.append("")
 
@@ -271,10 +285,14 @@ def ingress_expose(
     service: str | None = None,
     port: int = 8000,
     namespace: str | None = None,
+    peers: list[str] | None = None,
+    policy: str = "failover",
+    health_path: str = "/health",
 ) -> dict[str, Any]:
     """
     Expose a Kubernetes Service through RAIOS Local Ingress so it is reachable
-    without manual `kubectl port-forward`.
+    without manual `kubectl port-forward`. Optionally pass Fiber peer regions
+    for Global Multi-Region Load Balancing (`failover` or `round_robin`).
     """
     validate_route_name(name)
     context, system_ns, workloads_ns = get_kube_namespaces()
@@ -283,12 +301,32 @@ def ingress_expose(
     upstream = f"{target_svc}.{target_ns}.svc.cluster.local:{port}"
 
     ingress_port, routes = load_ingress_state(system_namespace=system_ns, context=context)
+
+    peer_upstreams: list[str] = []
+    if peers:
+        from urllib.parse import urlparse
+        from raioscli.control.fiber import load_fiber_config
+
+        fiber_peers = (load_fiber_config().get("peers") or {})
+        for peer_name in peers:
+            p = fiber_peers.get(peer_name.strip().lower())
+            if not p:
+                print(f"[RAIOS] Warning: Fiber peer '{peer_name}' not found; skipping.")
+                continue
+            parsed = urlparse(p["url"])
+            host = parsed.hostname
+            if host:
+                peer_upstreams.append(f"{host}:{ingress_port}")
+
     route_entry = {
         "name": name,
         "service": target_svc,
         "namespace": target_ns,
         "port": port,
         "upstream": upstream,
+        "peer_upstreams": peer_upstreams,
+        "policy": policy.lower(),
+        "health_path": health_path,
         "url": f"http://{name}.localhost:{ingress_port}",
         "nip_url": f"http://{name}.{NIP_DOMAIN}:{ingress_port}",
         "local_url": f"http://{name}.{LOCAL_DOMAIN}:{ingress_port}",
@@ -315,6 +353,8 @@ def ingress_expose(
     print(f"\nRAIOS INGRESS ROUTE EXPOSED ({name})")
     print("------------------------------------------------------------")
     print(f"Target Service  : {upstream}")
+    if peer_upstreams:
+        print(f"Global Peers    : {', '.join(peer_upstreams)} (policy={policy.lower()}, health={health_path})")
     print(f"Direct URL      : {route_entry['url']}")
     print(f"Zero-Config DNS : {route_entry['nip_url']}")
     print(f"Local DNS       : {route_entry['local_url']} (optional hosts entry)\n")

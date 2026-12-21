@@ -29,6 +29,11 @@ from raioscli.control.app import (
     app_scale,
     app_status,
 )
+from raioscli.control.autoscale import (
+    autoscale_delete,
+    autoscale_list,
+    autoscale_set,
+)
 from raioscli.control.aws import (
     FLOCI_IMAGE,
     aws_disable,
@@ -125,6 +130,7 @@ from raioscli.control.fiber import (
     fiber_peer_add,
     fiber_peer_remove,
     fiber_remote_deploy,
+    fiber_scale,
     fiber_status,
 )
 from raioscli.control.iam import (
@@ -275,6 +281,10 @@ fiber_peer_app = typer.Typer(
     no_args_is_help=True,
 )
 fiber_app.add_typer(fiber_peer_app, name="peer")
+autoscale_app = typer.Typer(
+    help="Horizontal Pod Autoscaling (HPA / Compute ASG) powered by metrics-server.",
+    no_args_is_help=True,
+)
 storage_app = typer.Typer(
     help="Manage S3-compatible MinIO object storage buckets and objects.",
     no_args_is_help=True,
@@ -330,6 +340,7 @@ app.add_typer(ztrust_app, name="ztrust")
 app.add_typer(sg_app, name="sg")
 app.add_typer(iam_app, name="iam")
 app.add_typer(fiber_app, name="fiber")
+app.add_typer(autoscale_app, name="autoscale")
 app.add_typer(storage_app, name="storage")
 app.add_typer(ai_app, name="ai")
 app.add_typer(aws_app, name="aws")
@@ -1227,9 +1238,21 @@ def ingress_expose_cmd(
     port: int = typer.Option(8000, "--port", help="Target Kubernetes Service port."),
     service: Optional[str] = typer.Option(None, "--service", help="Target Kubernetes Service name (defaults to route name)."),
     namespace: Optional[str] = typer.Option(None, "--namespace", help="Target namespace (defaults to raios-workloads)."),
+    peers: Optional[str] = typer.Option(None, "--peers", help="Comma-separated Fiber peer regions for Global LB (e.g. us-west-1)."),
+    policy: str = typer.Option("failover", "--policy", help="Global LB policy: failover (active-passive) or round_robin."),
+    health_path: str = typer.Option("/health", "--health-path", help="Health check path for multi-region failover."),
 ) -> None:
-    """Expose a Kubernetes Service on a clean local URL without port-forwarding."""
-    ingress_expose(name, service=service, port=port, namespace=namespace)
+    """Expose a Kubernetes Service on a clean local URL (optionally with multi-region Global LB)."""
+    peer_list = [p.strip() for p in peers.split(",") if p.strip()] if peers else None
+    ingress_expose(
+        name,
+        service=service,
+        port=port,
+        namespace=namespace,
+        peers=peer_list,
+        policy=policy,
+        health_path=health_path,
+    )
 
 
 @ingress_app.command("list")
@@ -1463,6 +1486,52 @@ def fiber_failover_cmd(
 ) -> None:
     """Snapshot locally, stream over RAIOS Fiber, verify SHA-256, and restore on a peer region."""
     fiber_failover(app_name, to_region=to_region, snapshot_name=snapshot)
+
+
+@fiber_app.command("scale")
+def fiber_scale_cmd(
+    app_name: str = typer.Argument(..., help="App name to scale across regions (e.g. synthetic-bank)"),
+    replicas: int = typer.Option(..., "--replicas", "-r", help="Target replica count per region."),
+    regions: Optional[str] = typer.Option(
+        None,
+        "--regions",
+        help="Comma-separated regions (e.g. ap-sg-1,us-west-1). Defaults to local + all peers.",
+    ),
+) -> None:
+    """Horizontally scale an app across local and federated RAIOS Fiber peer laptops."""
+    region_list = [r.strip() for r in regions.split(",") if r.strip()] if regions else None
+    fiber_scale(app_name, replicas=replicas, regions=region_list)
+
+
+# --------------------------------------------------
+# Auto-Scaling (HPA for Apps & Compute ASGs)
+# --------------------------------------------------
+
+
+@autoscale_app.command("set")
+def autoscale_set_cmd(
+    name: str = typer.Argument(..., help="App or compute instance name (e.g. synthetic-bank, devbox)"),
+    kind: str = typer.Option("app", "--kind", help="Target kind: 'app' (Deployment) or 'compute' (StatefulSet ASG)."),
+    min_replicas: int = typer.Option(1, "--min", help="Minimum replicas."),
+    max_replicas: int = typer.Option(4, "--max", help="Maximum replicas."),
+    cpu: int = typer.Option(60, "--cpu", help="Target average CPU utilization percentage (10-100)."),
+) -> None:
+    """Enable Kubernetes HorizontalPodAutoscaler for an app or compute instance group."""
+    autoscale_set(name, kind=kind, min_replicas=min_replicas, max_replicas=max_replicas, cpu_percent=cpu)
+
+
+@autoscale_app.command("list")
+def autoscale_list_cmd() -> None:
+    """List active RAIOS autoscaling policies."""
+    autoscale_list()
+
+
+@autoscale_app.command("delete")
+def autoscale_delete_cmd(
+    name: str = typer.Argument(..., help="Workload or HPA name to remove"),
+) -> None:
+    """Remove a RAIOS autoscaling policy."""
+    autoscale_delete(name)
 
 
 # --------------------------------------------------

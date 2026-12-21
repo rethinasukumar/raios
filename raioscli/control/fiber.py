@@ -337,6 +337,66 @@ def fiber_remote_deploy(
     return resp
 
 
+def fiber_scale(
+    app_name: str,
+    *,
+    replicas: int,
+    regions: Optional[list[str]] = None,
+) -> dict[str, Any]:
+    """
+    Horizontally scale an application across multiple federated RAIOS regions
+    (local laptop + registered Fiber peer laptops) in a single command.
+    """
+    if replicas < 0:
+        print("[RAIOS] Replicas must be >= 0.")
+        raise typer.Exit(code=1)
+
+    from raioscli.control.app import app_scale
+
+    local_region = load_region_config(required=False)["region"]["name"].lower()
+    data = load_fiber_config()
+    peers = data.get("peers") or {}
+
+    if regions:
+        targets = [r.strip().lower() for r in regions if r.strip()]
+    else:
+        targets = [local_region, *sorted(peers.keys())]
+
+    results: dict[str, str] = {}
+    print(f"\n[RAIOS] Multi-region scaling '{app_name}' to {replicas} replica(s) across: {', '.join(targets)}")
+    for reg in targets:
+        if reg == local_region:
+            try:
+                app_scale(app_name, replicas=replicas)
+                results[reg] = f"scaled to {replicas} (local)"
+            except (SystemExit, typer.Exit):
+                results[reg] = "failed (local)"
+            continue
+
+        peer = peers.get(reg)
+        if not peer:
+            print(f"  ! Skipping unknown peer region '{reg}'")
+            results[reg] = "not found"
+            continue
+
+        code, resp, elapsed = _http_json(
+            f"{peer['url'].rstrip('/')}/fiber/remote-scale",
+            method="POST",
+            token=peer.get("token"),
+            body={"name": app_name, "replicas": replicas},
+            timeout=30.0,
+        )
+        if code in (200, 201):
+            print(f"  + Peer '{reg}' scaled '{app_name}' to {replicas} ({elapsed}ms)")
+            results[reg] = f"scaled to {replicas} ({elapsed}ms)"
+        else:
+            print(f"  ! Peer '{reg}' scale failed ({code}): {resp.get('detail', resp)}")
+            results[reg] = f"failed ({code})"
+
+    print("")
+    return {"app": app_name, "replicas": replicas, "regions": results}
+
+
 def fiber_failover(
     app_name: str,
     *,
