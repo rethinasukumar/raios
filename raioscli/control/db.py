@@ -179,7 +179,9 @@ def build_postgres_manifests(
                                         ]
                                     },
                                     "initialDelaySeconds": 5,
-                                    "periodSeconds": 5,
+                                    "periodSeconds": 10,
+                                    "timeoutSeconds": 5,
+                                    "failureThreshold": 6,
                                 },
                                 "livenessProbe": {
                                     "exec": {
@@ -189,8 +191,10 @@ def build_postgres_manifests(
                                             "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"",
                                         ]
                                     },
-                                    "initialDelaySeconds": 15,
-                                    "periodSeconds": 10,
+                                    "initialDelaySeconds": 20,
+                                    "periodSeconds": 15,
+                                    "timeoutSeconds": 5,
+                                    "failureThreshold": 6,
                                 },
                                 "volumeMounts": [
                                     {

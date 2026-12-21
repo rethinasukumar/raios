@@ -315,6 +315,16 @@ def evaluate_ztrust_policy(principal: str, action: str, target_env: str) -> dict
             "reason": "Break-glass admin principal authorized (audit logged).",
         }
 
+    # Check dynamic RAIOS IAM user directory before falling back to default-deny
+    try:
+        from raioscli.control.iam import evaluate_custom_iam_user
+
+        custom = evaluate_custom_iam_user(p, a, env)
+        if custom is not None:
+            return custom
+    except Exception:
+        pass
+
     return {
         "decision": "DENY",
         "principal": p,

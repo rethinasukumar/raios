@@ -188,7 +188,9 @@ def build_ferretdb_manifests(
                                         ]
                                     },
                                     "initialDelaySeconds": 5,
-                                    "periodSeconds": 5,
+                                    "periodSeconds": 10,
+                                    "timeoutSeconds": 5,
+                                    "failureThreshold": 6,
                                 },
                                 "livenessProbe": {
                                     "exec": {
@@ -198,8 +200,10 @@ def build_ferretdb_manifests(
                                             'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"',
                                         ]
                                     },
-                                    "initialDelaySeconds": 15,
-                                    "periodSeconds": 10,
+                                    "initialDelaySeconds": 20,
+                                    "periodSeconds": 15,
+                                    "timeoutSeconds": 5,
+                                    "failureThreshold": 6,
                                 },
                                 "volumeMounts": [
                                     {
@@ -247,12 +251,16 @@ def build_ferretdb_manifests(
                                 "readinessProbe": {
                                     "tcpSocket": {"port": FERRETDB_PORT},
                                     "initialDelaySeconds": 8,
-                                    "periodSeconds": 5,
+                                    "periodSeconds": 10,
+                                    "timeoutSeconds": 5,
+                                    "failureThreshold": 6,
                                 },
                                 "livenessProbe": {
                                     "tcpSocket": {"port": FERRETDB_PORT},
                                     "initialDelaySeconds": 20,
-                                    "periodSeconds": 10,
+                                    "periodSeconds": 15,
+                                    "timeoutSeconds": 5,
+                                    "failureThreshold": 6,
                                 },
                             },
                         ]

@@ -433,7 +433,7 @@
           <input type="checkbox" id="auto-refresh" onchange="toggleAutoRefresh()" />
           Auto-refresh (10s)
         </label>
-        <button class="primary" id="refresh-btn" onclick="refreshAll()">Refresh</button>
+        <button class="primary" id="refresh-btn" onclick="refreshAll(true)">Refresh</button>
       </div>
     </header>
 
@@ -829,6 +829,35 @@
           </section>
         </div>
 
+        <section class="card" style="margin-bottom:18px;">
+          <div class="card-header"><h2>IAM Roles (Built-In &amp; Custom Policies)</h2></div>
+          <div id="iam-roles-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <input id="iam-role-name" placeholder="Custom role name (e.g. auditor, db-ops)" />
+            <input id="iam-role-actions" value="read,snapshot" placeholder="Actions: read,deploy,snapshot,delete,exec" />
+            <button class="primary" onclick="createIamRole(this)">Create Custom Role</button>
+          </div>
+        </section>
+
+        <section class="card" style="margin-bottom:18px;">
+          <div class="card-header"><h2>IAM Users &amp; Scoped RBAC Roles (Zero Cluster-Admin)</h2></div>
+          <div id="iam-users-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <input id="iam-username" placeholder="Username (e.g. alice, bob)" />
+            <select id="iam-role" style="max-width:140px;">
+              <option value="viewer">viewer</option>
+              <option value="deployer">deployer</option>
+              <option value="admin">admin (ns)</option>
+            </select>
+            <select id="iam-env" style="max-width:140px;">
+              <option value="dev">dev</option>
+              <option value="prod">prod</option>
+              <option value="workloads">workloads</option>
+            </select>
+            <button class="primary" onclick="createIamUser(this)">Create / Assign Role</button>
+          </div>
+        </section>
+
         <section class="card">
           <div class="card-header"><h2>Zero-Trust Security Posture Audit</h2></div>
           <div id="zt-audit-list" class="empty">Loading...</div>
@@ -1049,14 +1078,21 @@
       if (enabled) { autoTimer = setInterval(refreshAll, 10000); }
     }
 
-    async function api(path, options = {}) {
-      const res = await fetch(path, {
-        headers: { 'Content-Type': 'application/json' },
-        ...options,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
-      return data;
+    async function api(path, options = {}, timeoutMs = 15000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(path, {
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          ...options,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+        return data;
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
     async function withBusy(btn, fn) {
@@ -1064,30 +1100,44 @@
       try { await fn(); } finally { if (btn) btn.disabled = false; }
     }
 
-    async function refreshAll() {
+    async function refreshAll(forceFresh = false) {
       const refreshBtn = document.getElementById('refresh-btn');
       refreshBtn.disabled = true;
       try {
-        const [overview, aws, mc, ai, apps, instances, dbs, docdbs, queues, jobs, fns, storage, snaps, metrics, ingress, ztrust, net, ops] = await Promise.all([
-          api('/platform/overview'),
-          api('/aws/status'),
-          api('/multicloud/status'),
-          api('/ai/status'),
-          api('/apps'),
-          api('/instances'),
-          api('/databases'),
-          api('/docdbs'),
-          api('/queues'),
-          api('/jobs'),
-          api('/functions'),
-          api('/storage'),
-          api('/snapshots').catch(() => ([])),
-          api('/metrics/live').catch(() => ({ ready: false, nodes: [], pods: [], totals: {}, history: [] })),
-          api('/ingress').catch(() => ({ enabled: false, ready: false, state: 'Disabled', port: 8090, routes: [] })),
-          api('/ztrust/audit').catch(() => ({ score: 0, grade: '-', landing_zone: { environments: [], ready: false }, checks: [] })),
-          api('/network/security-groups').catch(() => ({ vpcs: [], security_groups: [] })),
-          api('/operations'),
-        ]);
+        const snap = await api(`/console/snapshot${forceFresh ? '?fresh=true' : ''}`, {}, 30000);
+        try { localStorage.setItem('raios_console_cache_v1', JSON.stringify(snap)); } catch (_) {}
+        renderSnapshot(snap);
+      } catch (err) {
+        notify(`Refresh error: ${err.message}`, 'err');
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
+    function renderSnapshot(snap) {
+      if (!snap || !snap.overview) return;
+      const {
+        overview,
+        aws = { state: 'Unknown', image: '-', endpoint: '-' },
+        mc = { gcp: { state: 'Disabled' }, azure: { state: 'Disabled' } },
+        ai = { state: 'Unknown', models: [] },
+        apps = [],
+        instances = [],
+        dbs = [],
+        docdbs = [],
+        queues = [],
+        jobs = [],
+        fns = [],
+        storage = { object_store: { state: 'Unknown', buckets: [] }, volumes: [] },
+        snaps = [],
+        metrics = { enabled: false, ready: false, state: 'Disabled', nodes: [], pods: [], totals: {}, history: [] },
+        ingress = { enabled: false, ready: false, state: 'Disabled', port: 8090, routes: [] },
+        ztrust = { score: 0, grade: '-', landing_zone: { environments: [], ready: false }, checks: [] },
+        iamUsers = [],
+        iamRoles = [],
+        net = { vpcs: [], security_groups: [] },
+        ops = [],
+      } = snap;
 
         const k8s = overview.kubernetes || {};
         const clusterState = k8s.ready ? 'Ready' : 'Degraded';
@@ -1143,8 +1193,8 @@
         document.getElementById('nav-ai').className = `badge ${badgeClass(ai.state)}`;
         document.getElementById('nav-ai').textContent = ai.state;
 
-        const mState = metrics.ready ? 'Ready' : 'Off';
-        document.getElementById('nav-metrics').className = `badge ${metrics.ready ? 'ready' : 'muted'}`;
+        const mState = metrics.ready ? 'Ready' : (metrics.enabled ? 'Starting' : 'Off');
+        document.getElementById('nav-metrics').className = `badge ${metrics.ready ? 'ready' : (metrics.enabled ? 'starting' : 'muted')}`;
         document.getElementById('nav-metrics').textContent = mState;
 
         const zScore = ztrust.score || 0;
@@ -1168,6 +1218,35 @@
             ).join('')}</table>`
           : '<div class="empty">No audit data.</div>';
 
+        const pSelect = document.getElementById('zt-principal');
+        const currentPrincipal = pSelect.value;
+        const builtins = ['dev-deployer', 'prod-deployer', 'viewer', 'workload', 'admin'];
+        const customNames = (iamUsers || []).map(u => u.username);
+        const allPrincipals = [...new Set([...builtins, ...customNames])];
+        pSelect.innerHTML = allPrincipals.map(p => `<option value="${p}">${p}</option>`).join('');
+        if (allPrincipals.includes(currentPrincipal)) pSelect.value = currentPrincipal;
+
+        document.getElementById('iam-users-list').innerHTML = (iamUsers || []).length
+          ? `<table><tr><th>Username</th><th>ServiceAccount</th><th>Assigned Roles</th><th></th></tr>${iamUsers.map(u => {
+              const roleStr = Object.entries(u.roles || {}).map(([e, r]) => `${e}:${r}`).join(', ') || 'none';
+              return `<tr><td class="mono">${u.username}</td><td class="mono">${u.service_account}</td><td class="mono">${roleStr}</td>
+                <td><button class="danger mini" onclick="openConfirmModal('/iam/users/${u.username}', 'IAM user ${u.username}')">Delete</button></td></tr>`;
+            }).join('')}</table>`
+          : '<div class="empty">No custom IAM users yet. Create one below or run <span class="mono">raios iam user create alice --role deployer --env dev</span>.</div>';
+
+        const rSelect = document.getElementById('iam-role');
+        const curRole = rSelect.value;
+        const roleItems = (iamRoles || []).length
+          ? iamRoles
+          : [{ name: 'viewer', builtin: true, actions: ['read'] }, { name: 'deployer', builtin: true, actions: ['deploy', 'read', 'snapshot'] }, { name: 'admin', builtin: true, actions: ['delete', 'deploy', 'exec', 'read', 'snapshot'] }];
+        rSelect.innerHTML = roleItems.map(r => `<option value="${r.name}">${r.name}${r.builtin ? '' : ' (custom)'}</option>`).join('');
+        if (roleItems.some(r => r.name === curRole)) rSelect.value = curRole;
+
+        document.getElementById('iam-roles-list').innerHTML = `<table><tr><th>Role</th><th>Type</th><th>Permitted Actions</th><th></th></tr>${roleItems.map(r =>
+          `<tr><td class="mono">${r.name}</td><td><span class="badge ${r.builtin ? 'muted' : 'ready'}">${r.builtin ? 'Built-in' : 'Custom'}</span></td><td class="mono">${(r.actions || []).join(', ')}</td>
+           <td>${r.builtin ? '' : `<button class="danger mini" onclick="openConfirmModal('/iam/roles/${r.name}', 'custom role ${r.name}')">Delete</button>`}</td></tr>`
+        ).join('')}</table>`;
+
         const vpcs = net.vpcs || [];
         const sgs = net.security_groups || [];
         document.getElementById('cnt-sg').textContent = sgs.length;
@@ -1183,8 +1262,8 @@
                <td><button class="danger mini" onclick="openConfirmModal('/network/security-groups/${r.namespace}/${r.name}', 'SG rule ${r.name}')">Delete</button></td></tr>`
             ).join('')}</table>`
           : '<div class="empty">No Security Group rules yet. Deploy the Landing Zone or add a rule below.</div>';
-        document.getElementById('metrics-badge').className = `badge ${metrics.ready ? 'ready' : 'muted'}`;
-        document.getElementById('metrics-badge').textContent = metrics.ready ? 'Ready (~30 MiB)' : 'Disabled';
+        document.getElementById('metrics-badge').className = `badge ${metrics.ready ? 'ready' : (metrics.enabled ? 'starting' : 'muted')}`;
+        document.getElementById('metrics-badge').textContent = metrics.ready ? 'Ready (~30 MiB)' : (metrics.enabled ? 'Starting (~15s)' : 'Disabled');
 
         const totals = metrics.totals || {};
         document.getElementById('metrics-cpu-now').className = `badge ${metrics.ready ? 'ready' : 'muted'}`;
@@ -1369,11 +1448,6 @@
           : '<div class="empty">No recent operations recorded.</div>';
         document.getElementById('ops-list').innerHTML = opsHtml;
         document.getElementById('ops-preview').innerHTML = opsHtml;
-      } catch (err) {
-        notify(`Refresh error: ${err.message}`, 'err');
-      } finally {
-        refreshBtn.disabled = false;
-      }
     }
 
     async function quickDeploySyntheticBank(btn) {
@@ -1521,6 +1595,42 @@
       });
     }
 
+    async function createIamRole(btn) {
+      const name = document.getElementById('iam-role-name').value.trim();
+      const raw = document.getElementById('iam-role-actions').value.trim();
+      const actions = raw.split(',').map(s => s.trim()).filter(Boolean);
+      if (!name || !actions.length) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/iam/roles', {
+            method: 'POST',
+            body: JSON.stringify({ name, actions }),
+          });
+          document.getElementById('iam-role-name').value = '';
+          notify(`Created custom role '${name}' (${actions.join(', ')})`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function createIamUser(btn) {
+      const username = document.getElementById('iam-username').value.trim();
+      const role = document.getElementById('iam-role').value;
+      const env = document.getElementById('iam-env').value;
+      if (!username) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/iam/users', {
+            method: 'POST',
+            body: JSON.stringify({ username, role, env }),
+          });
+          document.getElementById('iam-username').value = '';
+          notify(`IAM user '${username}' assigned '${role}' in '${env}'`, 'ok');
+          refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
     async function createSgRule(btn) {
       const namespace = document.getElementById('sg-ns').value;
       const source = document.getElementById('sg-src').value.trim();
@@ -1601,8 +1711,9 @@
       await withBusy(btn, async () => {
         try {
           await api('/metrics/enable', { method: 'POST' });
-          notify('Enabled metrics-server (~30 MiB). First scrape ready in ~15s.', 'ok');
-          refreshAll();
+          notify('Enabled metrics-server (~30 MiB). First scrape ready in ~15-20s...', 'ok');
+          refreshAll(true);
+          setTimeout(() => refreshAll(true), 12000);
         } catch (err) { notify(`Error: ${err.message}`, 'err'); }
       });
     }
@@ -1758,6 +1869,10 @@
       });
     }
 
+    try {
+      const cached = localStorage.getItem('raios_console_cache_v1');
+      if (cached) renderSnapshot(JSON.parse(cached));
+    } catch (_) {}
     refreshAll();
   </script>
 </body>

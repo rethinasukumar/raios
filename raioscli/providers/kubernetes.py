@@ -36,6 +36,7 @@ def _run_command(
     command: list[str],
     *,
     input_text: Optional[str] = None,
+    timeout: Optional[int] = None,
 ) -> subprocess.CompletedProcess[str]:
     try:
         kwargs: dict = {
@@ -45,11 +46,20 @@ def _run_command(
             "errors": "replace",
             **hidden_subprocess_kwargs(),
         }
+        if timeout is not None:
+            kwargs["timeout"] = timeout
         if input_text is not None:
             kwargs["input"] = input_text
         else:
             kwargs["stdin"] = subprocess.DEVNULL
         return subprocess.run(command, **kwargs)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(
+            args=command,
+            returncode=124,
+            stdout="",
+            stderr=f"Command timed out after {timeout}s: {' '.join(command)}",
+        )
     except FileNotFoundError:
         return subprocess.CompletedProcess(
             args=command,
@@ -67,11 +77,14 @@ def run_kubectl(
     *arguments: str,
     context: Optional[str] = None,
     input_text: Optional[str] = None,
+    timeout: Optional[int] = None,
 ) -> subprocess.CompletedProcess[str]:
     cmd = ["kubectl"]
     if context:
         cmd.extend(["--context", context])
     cmd.extend(arguments)
+    if timeout is not None:
+        return _run_command(cmd, input_text=input_text, timeout=timeout)
     return _run_command(cmd, input_text=input_text)
 
 

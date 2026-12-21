@@ -78,7 +78,16 @@ def build_instance_manifests(
         "raios.io/instance": name,
         "raios.io/os": os_name.lower() if os_name.lower() in OS_IMAGES else "custom",
         "raios.io/size": size.lower(),
+        "raios.io/default-user": "raios-user",
     }
+
+    bootstrap_cmd = (
+        "if ! id raios-user >/dev/null 2>&1; then "
+        "(useradd -m -s /bin/bash raios-user 2>/dev/null || adduser -D -s /bin/sh raios-user 2>/dev/null || true); "
+        "fi; "
+        "chown -R raios-user /workspace 2>/dev/null || true; "
+        "while true; do sleep 3600; done"
+    )
 
     docs = [
         {
@@ -110,11 +119,12 @@ def build_instance_manifests(
                     "metadata": {"labels": labels},
                     "spec": {
                         "hostname": name,
+                        "automountServiceAccountToken": False,
                         "containers": [
                             {
                                 "name": "instance",
                                 "image": image,
-                                "command": ["sh", "-c", "while true; do sleep 3600; done"],
+                                "command": ["sh", "-c", bootstrap_cmd],
                                 "workingDir": "/workspace",
                                 "resources": resources,
                                 "volumeMounts": [
@@ -236,15 +246,28 @@ def compute_stop(name: str) -> None:
     print(f"[RAIOS] Compute instance stopped: {name} (persistent /workspace disk preserved)")
 
 
-def compute_ssh(name: str) -> None:
+def compute_ssh(name: str, *, as_root: bool = False) -> None:
     validate_instance_name(name)
     context, namespace = get_kube_target()
     res_name = instance_resource_name(name)
 
-    print(f"[RAIOS] Connecting to compute instance '{name}'...")
+    if as_root:
+        print(f"[RAIOS] Connecting to compute instance '{name}' as root (break-glass)...")
+        shell_cmd = "command -v bash >/dev/null && exec bash || exec sh"
+    else:
+        print(f"[RAIOS] Connecting to compute instance '{name}' as raios-user (Zero-Trust non-root)...")
+        shell_cmd = (
+            "if id raios-user >/dev/null 2>&1; then "
+            "  if command -v bash >/dev/null 2>&1; then exec su -s /bin/bash raios-user -c 'cd /workspace && exec bash'; "
+            "  else exec su -s /bin/sh raios-user -c 'cd /workspace && exec sh'; fi; "
+            "else "
+            "  command -v bash >/dev/null && exec bash || exec sh; "
+            "fi"
+        )
+
     code = exec_interactive(
         f"statefulset/{res_name}",
-        ["sh", "-c", "command -v bash >/dev/null && exec bash || exec sh"],
+        ["sh", "-c", shell_cmd],
         namespace=namespace,
         context=context,
     )

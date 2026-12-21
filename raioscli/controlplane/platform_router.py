@@ -1,6 +1,8 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
 from threading import RLock
+import time
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -37,6 +39,14 @@ from raioscli.control.db import db_create, db_delete
 from raioscli.control.diagnose import build_diagnosis_report
 from raioscli.control.docdb import FERRETDB_PORT, docdb_create, docdb_delete
 from raioscli.control.function import function_delete, function_deploy
+from raioscli.control.iam import (
+    iam_role_create,
+    iam_role_delete,
+    iam_user_create,
+    iam_user_delete,
+    list_iam_roles_data,
+    list_iam_users_data,
+)
 from raioscli.control.ingress import (
     INGRESS_DEFAULT_PORT,
     ingress_delete,
@@ -106,6 +116,15 @@ class OperationRecord(BaseModel):
 
 _ops_lock = RLock()
 _operations: dict[str, OperationRecord] = {}
+_cache_lock = RLock()
+_console_snapshot_cache: dict[str, Any] = {"ts": 0.0, "data": None}
+CONSOLE_CACHE_TTL_SECONDS = 15.0
+
+
+def _invalidate_console_cache() -> None:
+    with _cache_lock:
+        _console_snapshot_cache["ts"] = 0.0
+        _console_snapshot_cache["data"] = None
 
 
 def reset_operations() -> None:
@@ -149,6 +168,7 @@ def _finish_operation(op: OperationRecord, *, state: OperationState, message: st
 
 
 def _run_tracked(resource_type: str, resource_name: str, action: str, fn) -> OperationRecord:
+    _invalidate_console_cache()
     op = _start_operation(resource_type, resource_name, action)
     try:
         fn()
@@ -169,6 +189,7 @@ def _run_tracked(resource_type: str, resource_name: str, action: str, fn) -> Ope
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(exc),
         ) from exc
+    _invalidate_console_cache()
     return _finish_operation(op, state="Ready", message=f"{action} {resource_type} '{resource_name}' completed")
 
 
@@ -259,6 +280,17 @@ class SecurityGroupRuleRequest(BaseModel):
     protocol: str = "TCP"
 
 
+class IamUserRequest(BaseModel):
+    username: str = Field(min_length=1)
+    role: str = "viewer"
+    env: str = "dev"
+
+
+class IamRoleRequest(BaseModel):
+    name: str = Field(min_length=1)
+    actions: list[str] = Field(min_length=1)
+
+
 # --------------------------------------------------
 # Discovery Helpers (RAIOS ownership labels)
 # --------------------------------------------------
@@ -319,31 +351,38 @@ def platform_ready() -> dict[str, Any]:
     }
 
 
+_default_sc_cache: dict[str, str | None] = {}
+
+
 @router.get("/platform/overview", tags=["region"])
 def platform_overview() -> dict[str, Any]:
     cfg = load_region_config(required=False)
     context, system_ns, workloads_ns = get_kube_namespaces()
-    cluster_ok = k8s.is_available(context=context)
-    docker_ok = k8s.docker_available()
 
     k8s_nodes: list[dict[str, Any]] = []
-    if cluster_ok:
-        res = k8s.run_kubectl("get", "nodes", "-o", "json", context=context)
-        if res.returncode == 0 and res.stdout.strip():
-            try:
-                for node in json.loads(res.stdout).get("items") or []:
-                    meta = node.get("metadata") or {}
-                    st = node.get("status") or {}
-                    conds = {c["type"]: c["status"] for c in (st.get("conditions") or [])}
-                    k8s_nodes.append(
-                        {
-                            "name": meta.get("name"),
-                            "state": "Ready" if conds.get("Ready") == "True" else "Degraded",
-                            "version": (st.get("nodeInfo") or {}).get("kubeletVersion"),
-                        }
-                    )
-            except json.JSONDecodeError:
-                pass
+    res = k8s.run_kubectl("get", "nodes", "-o", "json", context=context, timeout=10)
+    cluster_ok = res.returncode == 0
+    if cluster_ok and res.stdout.strip():
+        try:
+            for node in json.loads(res.stdout).get("items") or []:
+                meta = node.get("metadata") or {}
+                st = node.get("status") or {}
+                conds = {c["type"]: c["status"] for c in (st.get("conditions") or [])}
+                k8s_nodes.append(
+                    {
+                        "name": meta.get("name"),
+                        "state": "Ready" if conds.get("Ready") == "True" else "Degraded",
+                        "version": (st.get("nodeInfo") or {}).get("kubeletVersion"),
+                    }
+                )
+        except json.JSONDecodeError:
+            pass
+
+    docker_ok = True if cluster_ok else k8s.docker_available()
+    k8s_ver = k8s_nodes[0]["version"] if k8s_nodes else (k8s.kubernetes_version(context=context) if cluster_ok else None)
+    if cluster_ok and context not in _default_sc_cache:
+        _default_sc_cache[context] = k8s.default_storage_class(context=context)
+    sc_name = _default_sc_cache.get(context) if cluster_ok else None
 
     return {
         "region": cfg["region"],
@@ -352,8 +391,8 @@ def platform_overview() -> dict[str, Any]:
             "context": context,
             "ready": cluster_ok,
             "docker_ready": docker_ok,
-            "version": k8s.kubernetes_version(context=context) if cluster_ok else None,
-            "default_storage_class": k8s.default_storage_class(context=context) if cluster_ok else None,
+            "version": k8s_ver,
+            "default_storage_class": sc_name,
             "system_namespace": system_ns,
             "workloads_namespace": workloads_ns,
             "nodes": k8s_nodes,
@@ -1110,6 +1149,61 @@ def check_ztrust_policy_api(req: ZTrustCheckRequest) -> dict[str, Any]:
 
 
 # --------------------------------------------------
+# RAIOS IAM Users & Roles API (/iam/users)
+# --------------------------------------------------
+
+
+@router.get("/iam/users", tags=["security"])
+def list_iam_users_api() -> list[dict[str, Any]]:
+    return list_iam_users_data()
+
+
+@router.post("/iam/users", response_model=OperationRecord, status_code=201, tags=["security"])
+def create_iam_user_api(req: IamUserRequest) -> OperationRecord:
+    return _run_tracked(
+        "iam-user",
+        req.username,
+        f"assign-{req.role}-{req.env}",
+        lambda: iam_user_create(req.username, role=req.role, env=req.env),
+    )
+
+
+@router.delete("/iam/users/{username}", response_model=OperationRecord, tags=["security"])
+def delete_iam_user_api(username: str) -> OperationRecord:
+    return _run_tracked(
+        "iam-user",
+        username,
+        "delete",
+        lambda: iam_user_delete(username),
+    )
+
+
+@router.get("/iam/roles", tags=["security"])
+def list_iam_roles_api() -> list[dict[str, Any]]:
+    return list_iam_roles_data()
+
+
+@router.post("/iam/roles", response_model=OperationRecord, status_code=201, tags=["security"])
+def create_iam_role_api(req: IamRoleRequest) -> OperationRecord:
+    return _run_tracked(
+        "iam-role",
+        req.name,
+        "create",
+        lambda: iam_role_create(req.name, actions=req.actions),
+    )
+
+
+@router.delete("/iam/roles/{name}", response_model=OperationRecord, tags=["security"])
+def delete_iam_role_api(name: str) -> OperationRecord:
+    return _run_tracked(
+        "iam-role",
+        name,
+        "delete",
+        lambda: iam_role_delete(name),
+    )
+
+
+# --------------------------------------------------
 # VPC & Security Groups API (/network/security-groups)
 # --------------------------------------------------
 
@@ -1239,3 +1333,69 @@ def get_operation(operation_id: str) -> OperationRecord:
     if not rec:
         raise HTTPException(status_code=404, detail=f"Operation '{operation_id}' not found")
     return rec
+
+
+# --------------------------------------------------
+# Fast Cached Console Snapshot (/console/snapshot)
+# --------------------------------------------------
+
+
+def _safe_call(fn, default):
+    try:
+        return fn()
+    except Exception:
+        return default
+
+
+@router.get("/console/snapshot", tags=["default"])
+def get_console_snapshot(fresh: bool = False) -> dict[str, Any]:
+    """
+    Single consolidated payload for the Web Console with a 15-second in-memory
+    TTL cache (invalidated automatically on any mutation or `?fresh=true`).
+    Makes opening new Console tabs/windows near-instant (< 10ms).
+    """
+    now = time.monotonic()
+    if not fresh:
+        with _cache_lock:
+            cached = _console_snapshot_cache.get("data")
+            age = now - float(_console_snapshot_cache.get("ts") or 0.0)
+            if cached is not None and age < CONSOLE_CACHE_TTL_SECONDS:
+                return {**cached, "ops": [o.model_dump(mode="json") for o in list_operations()]}
+
+    tasks: dict[str, tuple[Any, Any]] = {
+        "overview": (platform_overview, {"region": {"name": "local-region"}, "runtime": {}, "kubernetes": {"ready": False, "nodes": []}}),
+        "aws": (get_aws_status, {"state": "Unknown", "image": "-", "endpoint": "-"}),
+        "mc": (get_multicloud_status, {"gcp": {"state": "Disabled"}, "azure": {"state": "Disabled"}}),
+        "ai": (get_ai_status, {"state": "Unknown", "models": []}),
+        "apps": (list_apps, []),
+        "instances": (list_instances, []),
+        "dbs": (list_databases, []),
+        "docdbs": (list_docdbs, []),
+        "queues": (list_queues, []),
+        "jobs": (list_jobs, []),
+        "fns": (list_functions, []),
+        "storage": (list_storage, {"object_store": {"state": "Unknown", "buckets": []}, "volumes": []}),
+        "snaps": (list_snapshots_api, []),
+        "metrics": (get_live_metrics, {"enabled": False, "ready": False, "state": "Disabled", "nodes": [], "pods": [], "totals": {}, "history": []}),
+        "ingress": (get_ingress_api, {"enabled": False, "ready": False, "state": "Disabled", "port": 8090, "routes": []}),
+        "ztrust": (get_ztrust_audit_api, {"score": 0, "grade": "-", "landing_zone": {"environments": [], "ready": False}, "checks": []}),
+        "iamUsers": (list_iam_users_api, []),
+        "iamRoles": (list_iam_roles_api, []),
+        "net": (get_vpc_security_groups_api, {"vpcs": [], "security_groups": []}),
+    }
+
+    payload: dict[str, Any] = {}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = {k: pool.submit(_safe_call, fn, default) for k, (fn, default) in tasks.items()}
+        for k, fut in futures.items():
+            try:
+                payload[k] = fut.result(timeout=25)
+            except Exception:
+                payload[k] = tasks[k][1]
+    payload["ops"] = [o.model_dump(mode="json") for o in list_operations()]
+
+    with _cache_lock:
+        _console_snapshot_cache["ts"] = time.monotonic()
+        _console_snapshot_cache["data"] = payload
+
+    return payload

@@ -231,7 +231,9 @@ def build_floci_manifests(
                                 "readinessProbe": {
                                     "tcpSocket": {"port": "aws-gateway"},
                                     "initialDelaySeconds": 5,
-                                    "periodSeconds": 5,
+                                    "periodSeconds": 10,
+                                    "timeoutSeconds": 5,
+                                    "failureThreshold": 6,
                                 },
                                 "livenessProbe": {
                                     "tcpSocket": {"port": "aws-gateway"},

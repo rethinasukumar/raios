@@ -135,16 +135,21 @@ def build_synthetic_bank_manifests(
                                     "httpGet": {"path": "/health", "port": "http"},
                                     "failureThreshold": 36,
                                     "periodSeconds": 5,
+                                    "timeoutSeconds": 5,
                                 },
                                 "readinessProbe": {
                                     "httpGet": {"path": "/ready", "port": "http"},
                                     "initialDelaySeconds": 5,
-                                    "periodSeconds": 5,
+                                    "periodSeconds": 10,
+                                    "timeoutSeconds": 5,
+                                    "failureThreshold": 6,
                                 },
                                 "livenessProbe": {
                                     "httpGet": {"path": "/health", "port": "http"},
-                                    "initialDelaySeconds": 15,
-                                    "periodSeconds": 10,
+                                    "initialDelaySeconds": 20,
+                                    "periodSeconds": 15,
+                                    "timeoutSeconds": 5,
+                                    "failureThreshold": 6,
                                 },
                                 "volumeMounts": [
                                     {"name": "code", "mountPath": "/app"}

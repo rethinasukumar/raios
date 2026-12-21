@@ -190,14 +190,16 @@ def build_metrics_server_manifests(image: str = METRICS_SERVER_IMAGE) -> str:
                                 "readinessProbe": {
                                     "httpGet": {"path": "/readyz", "port": "https", "scheme": "HTTPS"},
                                     "initialDelaySeconds": 5,
-                                    "periodSeconds": 5,
-                                    "failureThreshold": 3,
+                                    "periodSeconds": 10,
+                                    "timeoutSeconds": 5,
+                                    "failureThreshold": 6,
                                 },
                                 "livenessProbe": {
                                     "httpGet": {"path": "/livez", "port": "https", "scheme": "HTTPS"},
-                                    "initialDelaySeconds": 15,
-                                    "periodSeconds": 10,
-                                    "failureThreshold": 3,
+                                    "initialDelaySeconds": 20,
+                                    "periodSeconds": 15,
+                                    "timeoutSeconds": 5,
+                                    "failureThreshold": 6,
                                 },
                                 "securityContext": {
                                     "allowPrivilegeEscalation": False,
@@ -275,11 +277,19 @@ def collect_cluster_metrics(*, record: bool = True) -> dict[str, Any]:
     for RAIOS namespaces and optionally append a sample to the rolling history.
     """
     context, system_ns, workloads_ns = get_kube_namespaces()
-    node_res = run_kubectl("top", "nodes", "--no-headers", context=context)
+    node_res = run_kubectl("top", "nodes", "--no-headers", context=context, timeout=5)
     if node_res.returncode != 0:
+        dep_check = run_kubectl("get", "deployment", METRICS_DEPLOYMENT, "-n", METRICS_NAMESPACE, context=context, timeout=5)
+        deployed = dep_check.returncode == 0
         return {
+            "enabled": deployed,
             "ready": False,
-            "message": (node_res.stderr or "metrics-server not enabled").strip(),
+            "state": "Starting" if deployed else "Disabled",
+            "message": (
+                "metrics-server is starting (first scrape takes ~15-30s)..."
+                if deployed
+                else (node_res.stderr or "metrics-server not enabled").strip()
+            ),
             "nodes": [],
             "pods": [],
             "totals": {"cpu_m": 0, "memory_mi": 0, "node_cpu_pct": 0, "node_mem_pct": 0},
@@ -304,7 +314,7 @@ def collect_cluster_metrics(*, record: bool = True) -> dict[str, Any]:
 
     pods: list[dict[str, Any]] = []
     for ns in list(dict.fromkeys([workloads_ns, system_ns])):
-        pod_res = run_kubectl("top", "pods", "-n", ns, "--no-headers", context=context)
+        pod_res = run_kubectl("top", "pods", "-n", ns, "--no-headers", context=context, timeout=5)
         if pod_res.returncode != 0:
             continue
         for line in (pod_res.stdout or "").splitlines():
@@ -342,7 +352,9 @@ def collect_cluster_metrics(*, record: bool = True) -> dict[str, Any]:
         history = list(_metrics_history)
 
     return {
+        "enabled": True,
         "ready": True,
+        "state": "Ready",
         "message": "Ready",
         "nodes": nodes,
         "pods": pods,

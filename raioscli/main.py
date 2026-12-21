@@ -119,6 +119,15 @@ from raioscli.control.deploy import deploy_region
 from raioscli.control.destroy import region_destroy
 from raioscli.control.diagnose import DEFAULT_DIAGNOSE_MODEL, diagnose_workload
 from raioscli.control.doctor import doctor as run_doctor
+from raioscli.control.iam import (
+    iam_role_assign,
+    iam_role_create,
+    iam_role_delete,
+    iam_role_list,
+    iam_user_create,
+    iam_user_delete,
+    iam_user_list,
+)
 from raioscli.control.ingress import (
     INGRESS_DEFAULT_PORT,
     ingress_delete,
@@ -235,6 +244,20 @@ sg_app = typer.Typer(
     help="Manage AWS-style VPC & Security Group NetworkPolicy rules.",
     no_args_is_help=True,
 )
+iam_app = typer.Typer(
+    help="RAIOS IAM: create users and assign least-privilege Kubernetes RBAC roles.",
+    no_args_is_help=True,
+)
+iam_user_app = typer.Typer(
+    help="Create, list, and delete RAIOS IAM users.",
+    no_args_is_help=True,
+)
+iam_role_app = typer.Typer(
+    help="Assign scoped RBAC roles to RAIOS IAM users.",
+    no_args_is_help=True,
+)
+iam_app.add_typer(iam_user_app, name="user")
+iam_app.add_typer(iam_role_app, name="role")
 storage_app = typer.Typer(
     help="Manage S3-compatible MinIO object storage buckets and objects.",
     no_args_is_help=True,
@@ -288,6 +311,7 @@ app.add_typer(metrics_app, name="metrics")
 app.add_typer(ingress_app, name="ingress")
 app.add_typer(ztrust_app, name="ztrust")
 app.add_typer(sg_app, name="sg")
+app.add_typer(iam_app, name="iam")
 app.add_typer(storage_app, name="storage")
 app.add_typer(ai_app, name="ai")
 app.add_typer(aws_app, name="aws")
@@ -609,9 +633,14 @@ def compute_stop_cmd(
 @compute_app.command("ssh")
 def compute_ssh_cmd(
     name: str = typer.Argument(..., help="Instance name (e.g. devbox)"),
+    root: bool = typer.Option(
+        False,
+        "--root",
+        help="Connect as root (break-glass admin). Defaults to non-root 'raios-user'.",
+    ),
 ) -> None:
-    """Open an interactive shell inside a compute instance."""
-    compute_ssh(name)
+    """Open an interactive shell inside a compute instance (defaults to raios-user)."""
+    compute_ssh(name, as_root=root)
 
 
 @compute_app.command("delete")
@@ -1285,6 +1314,72 @@ def sg_delete_cmd(
 ) -> None:
     """Delete a Security Group NetworkPolicy rule."""
     sg_delete(name, namespace=namespace)
+
+
+# --------------------------------------------------
+# RAIOS IAM Users & Role Assignment
+# --------------------------------------------------
+
+
+@iam_user_app.command("create")
+def iam_user_create_cmd(
+    username: str = typer.Argument(..., help="IAM username (e.g. alice)"),
+    role: str = typer.Option("viewer", "--role", help="Scoped role: viewer, deployer, or admin."),
+    env: str = typer.Option("dev", "--env", help="Target environment: dev, prod, or workloads."),
+) -> None:
+    """Create a RAIOS IAM user with a least-privilege Kubernetes ServiceAccount & RBAC RoleBinding."""
+    iam_user_create(username, role=role, env=env)
+
+
+@iam_user_app.command("list")
+def iam_user_list_cmd() -> None:
+    """List RAIOS IAM users and their scoped environment roles."""
+    iam_user_list()
+
+
+@iam_user_app.command("delete")
+def iam_user_delete_cmd(
+    username: str = typer.Argument(..., help="IAM username to delete"),
+) -> None:
+    """Delete a RAIOS IAM user and revoke all Kubernetes RBAC bindings."""
+    iam_user_delete(username)
+
+
+@iam_role_app.command("assign")
+def iam_role_assign_cmd(
+    username: str = typer.Argument(..., help="IAM username (e.g. alice)"),
+    role: str = typer.Option(..., "--role", help="Role to assign (built-in or custom)."),
+    env: str = typer.Option(..., "--env", help="Target environment: dev, prod, or workloads."),
+) -> None:
+    """Assign a scoped RBAC role in an environment to an IAM user."""
+    iam_role_assign(username, role=role, env=env)
+
+
+@iam_role_app.command("create")
+def iam_role_create_cmd(
+    name: str = typer.Argument(..., help="Custom role name (e.g. auditor, db-ops)"),
+    actions: str = typer.Option(
+        "read,snapshot",
+        "--actions",
+        help="Comma-separated permitted actions: read, deploy, snapshot, delete, exec.",
+    ),
+) -> None:
+    """Create a custom least-privilege IAM role."""
+    iam_role_create(name, actions=[a.strip() for a in actions.split(",") if a.strip()])
+
+
+@iam_role_app.command("list")
+def iam_role_list_cmd() -> None:
+    """List built-in and custom RAIOS IAM roles."""
+    iam_role_list()
+
+
+@iam_role_app.command("delete")
+def iam_role_delete_cmd(
+    name: str = typer.Argument(..., help="Custom role name to delete"),
+) -> None:
+    """Delete a custom RAIOS IAM role."""
+    iam_role_delete(name)
 
 
 # --------------------------------------------------
