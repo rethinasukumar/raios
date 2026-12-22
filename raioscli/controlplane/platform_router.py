@@ -39,7 +39,7 @@ from raioscli.control.compute import (
     compute_start,
     compute_stop,
 )
-from raioscli.control.db import db_create, db_delete
+from raioscli.control.db import db_create, db_delete, db_insights_data
 from raioscli.control.diagnose import build_diagnosis_report
 from raioscli.control.docdb import FERRETDB_PORT, docdb_create, docdb_delete
 from raioscli.control.fiber import (
@@ -750,6 +750,14 @@ def create_database(req: DatabaseCreateRequest) -> OperationRecord:
         "create",
         lambda: db_create(req.name, size=req.size, wait=req.wait),
     )
+
+
+@router.get("/databases/{name}/insights", tags=["databases"])
+def get_database_insights(name: str) -> dict[str, Any]:
+    try:
+        return db_insights_data(name)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @router.delete("/databases/{name}", response_model=OperationRecord, tags=["databases"])

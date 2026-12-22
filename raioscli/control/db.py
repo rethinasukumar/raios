@@ -561,3 +561,169 @@ def db_delete(name: str, *, delete_data: bool = False) -> None:
             f"[RAIOS] Database compute removed: {name} "
             "(PVC and credentials preserved; pass --delete-data to remove data)"
         )
+
+
+# --------------------------------------------------
+# Lightweight RDS Performance Insights (0 MiB RAM)
+# --------------------------------------------------
+
+_PG_INSIGHTS_SQL = """
+SELECT json_build_object(
+  'version', current_setting('server_version'),
+  'max_connections', current_setting('max_connections')::int,
+  'uptime_seconds', EXTRACT(EPOCH FROM (now() - pg_postmaster_start_time()))::bigint,
+  'db_size_pretty', pg_size_pretty(pg_database_size(current_database())),
+  'db_size_bytes', pg_database_size(current_database()),
+  'stats', (
+    SELECT json_build_object(
+      'active_connections', numbackends,
+      'xact_commit', xact_commit,
+      'xact_rollback', xact_rollback,
+      'blks_read', blks_read,
+      'blks_hit', blks_hit,
+      'cache_hit_ratio', CASE WHEN (blks_hit + blks_read) > 0
+        THEN round((blks_hit::numeric * 100.0) / (blks_hit + blks_read), 2)
+        ELSE 100.0 END,
+      'tup_returned', tup_returned,
+      'tup_fetched', tup_fetched,
+      'tup_inserted', tup_inserted,
+      'tup_updated', tup_updated,
+      'tup_deleted', tup_deleted,
+      'deadlocks', deadlocks,
+      'temp_files', temp_files,
+      'temp_bytes', temp_bytes
+    )
+    FROM pg_stat_database
+    WHERE datname = current_database()
+  ),
+  'connections', (
+    SELECT json_build_object(
+      'total', count(*),
+      'active', count(*) FILTER (WHERE state = 'active'),
+      'idle', count(*) FILTER (WHERE state = 'idle'),
+      'idle_in_tx', count(*) FILTER (WHERE state LIKE 'idle in transaction%'),
+      'waiting', count(*) FILTER (WHERE wait_event_type IS NOT NULL AND state = 'active')
+    )
+    FROM pg_stat_activity
+    WHERE datname = current_database()
+  ),
+  'active_queries', COALESCE((
+    SELECT json_agg(q)
+    FROM (
+      SELECT pid,
+             usename AS user,
+             COALESCE(state, 'unknown') AS state,
+             COALESCE(wait_event_type || ':' || wait_event, 'CPU / None') AS wait_event,
+             round(EXTRACT(EPOCH FROM (now() - query_start))::numeric, 3) AS duration_sec,
+             left(regexp_replace(query, '\\s+', ' ', 'g'), 140) AS query
+      FROM pg_stat_activity
+      WHERE datname = current_database()
+        AND pid <> pg_backend_pid()
+        AND state IS NOT NULL
+      ORDER BY (state = 'active') DESC, query_start ASC
+      LIMIT 10
+    ) q
+  ), '[]'::json),
+  'top_tables', COALESCE((
+    SELECT json_agg(t)
+    FROM (
+      SELECT relname AS table_name,
+             pg_size_pretty(pg_total_relation_size(relid)) AS total_size,
+             n_live_tup AS live_rows,
+             n_dead_tup AS dead_rows,
+             seq_scan,
+             idx_scan
+      FROM pg_stat_user_tables
+      ORDER BY pg_total_relation_size(relid) DESC
+      LIMIT 10
+    ) t
+  ), '[]'::json)
+);
+""".strip()
+
+
+def db_insights_data(name: str) -> dict:
+    """
+    Collect on-demand AWS RDS Performance Insights-style PostgreSQL metrics
+    directly from pg_stat_database, pg_stat_activity, and pg_stat_user_tables
+    (0 MiB extra RAM, 0 sidecars).
+    """
+    validate_db_name(name)
+    context, namespace = get_kube_target()
+    res_name = resource_name(name)
+    db_name = sql_database_name(name)
+    sec_data = get_secret_data(secret_name(name), namespace=namespace, context=context) or {}
+    user = sec_data.get("POSTGRES_USER") or POSTGRES_USER
+    db_name = sec_data.get("POSTGRES_DB") or db_name
+
+    res = exec_command(
+        f"statefulset/{res_name}",
+        ["psql", "-U", user, "-d", db_name, "-t", "-A", "-c", _PG_INSIGHTS_SQL],
+        namespace=namespace,
+        context=context,
+    )
+    if res.returncode != 0 or not (res.stdout or "").strip():
+        err = (res.stderr or res.stdout or "PostgreSQL pod is not ready").strip()
+        raise RuntimeError(f"Failed to query Performance Insights for '{name}': {err}")
+
+    raw_lines = [ln.strip() for ln in res.stdout.splitlines() if ln.strip()]
+    payload = json.loads(raw_lines[-1])
+    payload["name"] = name
+    payload["database"] = db_name
+    payload["resource"] = res_name
+    return payload
+
+
+def db_insights(name: str) -> None:
+    try:
+        data = db_insights_data(name)
+    except Exception as exc:
+        print(f"[RAIOS] {exc}")
+        raise typer.Exit(code=1)
+
+    st = data.get("stats") or {}
+    conns = data.get("connections") or {}
+    uptime_s = int(data.get("uptime_seconds") or 0)
+    hrs, rem = divmod(uptime_s, 3600)
+    mins, secs = divmod(rem, 60)
+
+    print(f"\nRAIOS RDS PERFORMANCE INSIGHTS — {data['name']} (PostgreSQL {data.get('version', '?')})")
+    print("----------------------------------------------------------------------------")
+    print(f"Database Size     : {data.get('db_size_pretty', '0 bytes')}   |   Uptime: {hrs}h {mins}m {secs}s")
+    print(
+        f"Connections       : {conns.get('total', 0)}/{data.get('max_connections', 100)} "
+        f"(active={conns.get('active', 0)}, idle={conns.get('idle', 0)}, "
+        f"waiting={conns.get('waiting', 0)})"
+    )
+    print(
+        f"Cache Hit Ratio   : {st.get('cache_hit_ratio', 100.0)}%   |   "
+        f"Commits: {st.get('xact_commit', 0)}   |   Rollbacks: {st.get('xact_rollback', 0)}   |   "
+        f"Deadlocks: {st.get('deadlocks', 0)}"
+    )
+
+    tables = data.get("top_tables") or []
+    print("\nTOP TABLES & INDEX HEALTH")
+    print("----------------------------------------------------------------------------")
+    if not tables:
+        print("No user tables created yet.")
+    else:
+        print(f"{'Table':<24}{'Size':<12}{'Live Rows':<12}{'Dead Rows':<12}{'Seq Scan':<10}{'Idx Scan'}")
+        for t in tables:
+            print(
+                f"{str(t.get('table_name', '')):<24}{str(t.get('total_size', '')):<12}"
+                f"{str(t.get('live_rows', 0)):<12}{str(t.get('dead_rows', 0)):<12}"
+                f"{str(t.get('seq_scan', 0)):<10}{t.get('idx_scan', 0)}"
+            )
+
+    queries = data.get("active_queries") or []
+    print("\nSESSIONS & ACTIVE QUERIES")
+    print("----------------------------------------------------------------------------")
+    if not queries:
+        print("No other active or idle sessions.")
+    else:
+        for q in queries:
+            print(
+                f"  PID {q.get('pid')} [{q.get('state')}] wait={q.get('wait_event')} "
+                f"({q.get('duration_sec')}s): {q.get('query')}"
+            )
+    print("")

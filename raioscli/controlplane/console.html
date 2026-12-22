@@ -1485,6 +1485,7 @@
           ? `<table><tr><th>Name</th><th>Endpoint</th><th>State</th><th></th></tr>${dbs.map(d =>
               `<tr><td class="mono">${d.name}</td><td>${endpointHtml(d.endpoint)}</td><td>${badge(d.state)}</td>
                <td style="white-space:nowrap;">
+                 <button class="mini" onclick="openDbInsightsModal('${d.name}')">Insights</button>
                  <button class="mini" onclick="openDiagnoseModal('${d.name}')">Diagnose</button>
                  <button class="danger mini" onclick="openConfirmModal('/databases/${d.name}', 'database ${d.name}', true)">Delete</button>
                </td></tr>`
@@ -1677,6 +1678,67 @@
         notify(`${action === 'start' ? 'Starting' : 'Stopping'} instance '${name}'`, 'ok');
         refreshAll();
       } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+    }
+
+    async function openDbInsightsModal(name) {
+      document.getElementById('diag-title').textContent = `RDS Performance Insights — ${name}`;
+      const hb = document.getElementById('diag-health');
+      hb.className = 'badge muted';
+      hb.textContent = 'Querying pg_stat...';
+      document.getElementById('diag-body').innerHTML = '<div class="empty">Collecting live PostgreSQL performance metrics (0 MiB extra RAM)...</div>';
+      document.getElementById('diagnose-modal').classList.add('open');
+      try {
+        const d = await api(`/databases/${encodeURIComponent(name)}/insights`);
+        const st = d.stats || {};
+        const c = d.connections || {};
+        const hit = Number(st.cache_hit_ratio ?? 100);
+        hb.className = `badge ${hit >= 95 && (st.deadlocks || 0) === 0 ? 'ready' : 'starting'}`;
+        hb.textContent = `Cache Hit ${hit}% • PG ${d.version || ''}`;
+        const up = Number(d.uptime_seconds || 0);
+        const hrs = Math.floor(up / 3600), mins = Math.floor((up % 3600) / 60);
+        const tables = d.top_tables || [];
+        const queries = d.active_queries || [];
+        const tablesHtml = tables.length
+          ? `<table><tr><th>Table</th><th>Size</th><th>Live</th><th>Dead</th><th>Seq</th><th>Idx</th></tr>${tables.map(t =>
+              `<tr><td class="mono">${t.table_name}</td><td class="mono">${t.total_size}</td><td>${t.live_rows}</td><td>${t.dead_rows}</td><td>${t.seq_scan}</td><td>${t.idx_scan}</td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No user tables yet.</div>';
+        const queriesHtml = queries.length
+          ? `<table><tr><th>PID</th><th>State</th><th>Wait</th><th>Sec</th><th>Query</th></tr>${queries.map(q =>
+              `<tr><td class="mono">${q.pid}</td><td>${badge(q.state === 'active' ? 'Ready' : 'Muted')}</td><td class="mono">${q.wait_event}</td><td>${q.duration_sec}s</td><td class="mono" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${String(q.query || '').replace(/"/g, '&quot;')}">${q.query}</td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No other active or idle sessions.</div>';
+        document.getElementById('diag-body').innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+            <div style="padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-soft);">
+              <div style="font-size:0.7rem;color:var(--muted);">CONNECTIONS</div>
+              <div style="font-size:1.05rem;font-weight:700;">${c.total || 0} / ${d.max_connections || 100}</div>
+              <div style="font-size:0.72rem;color:var(--muted);">active ${c.active || 0} &bull; idle ${c.idle || 0} &bull; wait ${c.waiting || 0}</div>
+            </div>
+            <div style="padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-soft);">
+              <div style="font-size:0.7rem;color:var(--muted);">CACHE HIT / SIZE</div>
+              <div style="font-size:1.05rem;font-weight:700;">${hit}% &bull; ${d.db_size_pretty || '0 B'}</div>
+              <div style="font-size:0.72rem;color:var(--muted);">uptime ${hrs}h ${mins}m</div>
+            </div>
+            <div style="padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-soft);">
+              <div style="font-size:0.7rem;color:var(--muted);">TRANSACTIONS</div>
+              <div style="font-size:1.05rem;font-weight:700;">${st.xact_commit || 0} ok</div>
+              <div style="font-size:0.72rem;color:var(--muted);">rollbacks ${st.xact_rollback || 0} &bull; deadlocks ${st.deadlocks || 0}</div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px;">
+            <strong>Top Tables &amp; Index Health</strong>
+            <button class="mini" onclick="openDbInsightsModal('${name}')">Refresh</button>
+          </div>
+          ${tablesHtml}
+          <div style="margin:12px 0 6px;"><strong>Sessions &amp; Wait Events</strong></div>
+          ${queriesHtml}
+        `;
+      } catch (err) {
+        hb.className = 'badge degraded';
+        hb.textContent = 'Unavailable';
+        document.getElementById('diag-body').innerHTML = `<div class="empty">Error: ${err.message}</div>`;
+      }
     }
 
     async function createDb(btn) {

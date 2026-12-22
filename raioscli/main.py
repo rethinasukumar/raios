@@ -77,6 +77,7 @@ from raioscli.control.db import (
     db_create,
     db_credentials,
     db_delete,
+    db_insights,
     db_list,
     db_logs,
     db_restart,
@@ -861,6 +862,14 @@ def db_status_cmd(
 ) -> None:
     """Show StatefulSet, PVC, and endpoint status for a database."""
     db_status(name)
+
+
+@db_app.command("insights")
+def db_insights_cmd(
+    name: str = typer.Argument(..., help="Database name (e.g. bank)"),
+) -> None:
+    """Show lightweight RDS Performance Insights (cache hit ratio, connections, queries, table scans)."""
+    db_insights(name)
 
 
 @db_app.command("credentials")
