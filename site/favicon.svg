@@ -1,6 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#0B1120"/>
-  <rect x="2" y="2" width="60" height="60" rx="12" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="2"/>
-  <path d="M18 46V18H34C40.5 18 45 21.8 45 27.6C45 32.1 42.3 35.4 37.9 36.6L46 46H38.5L31.4 37.3H24.6V46H18ZM24.6 31.8H33.4C36.6 31.8 38.4 30.2 38.4 27.6C38.4 25 36.6 23.5 33.4 23.5H24.6V31.8Z" fill="#38BDF8"/>
-  <circle cx="48" cy="18" r="4" fill="#34D399"/>
+  <rect width="64" height="64" rx="14" fill="#FFFFFF"/>
+  <!-- Cobalt Blue Cloud Outline -->
+  <path d="M19 46h24c6.6 0 11.5-4.7 11.5-10.8 0-5.4-3.9-9.8-9.2-10.6C43.7 17.5 37.8 12.5 30.8 12.5c-7.5 0-13.7 5.5-14.7 12.8C11.5 26.4 8 30.6 8 35.8 8 41.5 12.8 46 19 46z" stroke="#0B43B8" stroke-width="4" stroke-linejoin="round" fill="#F8FAFC"/>
+  <!-- Top Cube -->
+  <polygon points="31,20 37,23.5 31,27 25,23.5" fill="#059669"/>
+  <polygon points="25,23.5 31,27 31,32.5 25,29" fill="#0B43B8"/>
+  <polygon points="37,23.5 31,27 31,32.5 37,29" fill="#1D4ED8"/>
+  <!-- Left Cube -->
+  <polygon points="23.5,31 29.5,34.5 23.5,38 17.5,34.5" fill="#059669"/>
+  <polygon points="17.5,34.5 23.5,38 23.5,43 17.5,39.5" fill="#0B43B8"/>
+  <polygon points="29.5,34.5 23.5,38 23.5,43 29.5,39.5" fill="#1D4ED8"/>
+  <!-- Right Cube -->
+  <polygon points="38.5,31 44.5,34.5 38.5,38 32.5,34.5" fill="#059669"/>
+  <polygon points="32.5,34.5 38.5,38 38.5,43 32.5,39.5" fill="#0B43B8"/>
+  <polygon points="44.5,34.5 38.5,38 38.5,43 44.5,39.5" fill="#1D4ED8"/>
+  <!-- Emerald Orbit Swoosh -->
+  <path d="M16 49.5C30 50.5 47 42.5 54 27.5c1.5-3.2 1.2-6.5-1.5-8.5" stroke="#059669" stroke-width="3.2" stroke-linecap="round"/>
 </svg>

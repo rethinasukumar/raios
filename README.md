@@ -1,6 +1,11 @@
-# RAIOS — Local Developer Cloud Runtime
+<p align="center">
+  <img src="docs/raios-logo.jpg" alt="RAIOS — Your Personal Distributed Cloud" width="380" />
+</p>
 
-**RAIOS** is a free, open-source, persistent **local developer cloud** running on **Docker Desktop Kubernetes**—engineered for a thin, single-laptop footprint with **AWS, GCP, and Azure API compatibility** (via [Floci](https://floci.io)) and **zero-overhead local AI** (via Docker Desktop Model Runner).
+<h1 align="center">RAIOS — Your Personal Distributed Cloud</h1>
+<p align="center"><strong>Many Machines. One Persistent Cloud. <em>Don't Mock the Cloud. Run It.</em></strong></p>
+
+**RAIOS** is an Apache 2.0, persistent **personal distributed cloud** running on **Docker Desktop Kubernetes** — start on one laptop (~464 MiB RAM for the full stack) and scale across your own Windows (`amd64`) and macOS (`arm64`) machines with **RAIOS Fiber**, **AWS / GCP / Azure API compatibility** (via [Floci](https://floci.io)), **RAIOS ZTrust**, and **zero-K8s-RAM local AI** (via Docker Desktop Model Runner).
 
 > **Core principle:** **RAIOS** is the control plane & pluggable runtime. **Kubernetes** is the execution engine. **Floci** provides multi-cloud API compatibility.
 
