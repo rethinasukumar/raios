@@ -13,6 +13,7 @@ from raioscli.providers.kubernetes import (
     apply_manifest_yaml,
     delete_manifest,
     deploy_manifest,
+    exec_interactive,
     get_service_endpoint,
     list_workloads,
     restart_workload,
@@ -283,6 +284,44 @@ def app_logs(name: str, *, tail: int = 100) -> None:
     )
     if not print_result(result):
         raise typer.Exit(code=1)
+
+
+def app_shell(name: str, *, cmd: Optional[str] = None, as_root: bool = False) -> None:
+    """
+    Open an interactive shell inside a deployed application container.
+    Defaults to non-root `raios-user` (Zero-Trust); pass `as_root=True` for break-glass.
+    """
+    context, namespace = get_kube_target()
+    deployment_name = _resolve_deployment_name(name)
+
+    if cmd:
+        shell_cmd = cmd
+        print(f"[RAIOS] Running command in deployment/{deployment_name} ({namespace})...")
+    elif as_root:
+        shell_cmd = "command -v bash >/dev/null 2>&1 && exec bash || exec sh"
+        print(f"[RAIOS] Opening shell in deployment/{deployment_name} as root (break-glass)...")
+    else:
+        shell_cmd = (
+            "if ! id raios-user >/dev/null 2>&1; then "
+            "  (useradd -m -s /bin/bash raios-user 2>/dev/null || adduser -D -s /bin/sh raios-user 2>/dev/null || true); "
+            "fi; "
+            "if id raios-user >/dev/null 2>&1; then "
+            "  if command -v bash >/dev/null 2>&1; then exec su -s /bin/bash raios-user; "
+            "  else exec su -s /bin/sh raios-user; fi; "
+            "else "
+            "  command -v bash >/dev/null 2>&1 && exec bash || exec sh; "
+            "fi"
+        )
+        print(f"[RAIOS] Opening shell in deployment/{deployment_name} as raios-user (Zero-Trust non-root)...")
+
+    code = exec_interactive(
+        f"deployment/{deployment_name}",
+        ["sh", "-c", shell_cmd],
+        namespace=namespace,
+        context=context,
+    )
+    if code != 0:
+        raise typer.Exit(code=code)
 
 
 def app_restart(name: str, *, wait: bool = True, timeout: str = "120s") -> None:

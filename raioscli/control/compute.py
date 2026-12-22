@@ -258,8 +258,9 @@ def compute_ssh(name: str, *, as_root: bool = False) -> None:
         print(f"[RAIOS] Connecting to compute instance '{name}' as raios-user (Zero-Trust non-root)...")
         shell_cmd = (
             "if id raios-user >/dev/null 2>&1; then "
-            "  if command -v bash >/dev/null 2>&1; then exec su -s /bin/bash raios-user -c 'cd /workspace && exec bash'; "
-            "  else exec su -s /bin/sh raios-user -c 'cd /workspace && exec sh'; fi; "
+            "  cd /workspace 2>/dev/null || true; "
+            "  if command -v bash >/dev/null 2>&1; then exec su -s /bin/bash raios-user; "
+            "  else exec su -s /bin/sh raios-user; fi; "
             "else "
             "  command -v bash >/dev/null && exec bash || exec sh; "
             "fi"

@@ -27,6 +27,7 @@ from raioscli.control.app import (
     app_logs,
     app_restart,
     app_scale,
+    app_shell,
     app_status,
 )
 from raioscli.control.autoscale import (
@@ -784,6 +785,20 @@ def app_delete_cmd(
 ) -> None:
     """Delete a deployed RAIOS application."""
     app_delete(name)
+
+
+@workload_app.command("shell")
+def app_shell_cmd(
+    name: str = typer.Argument(..., help="Application name (e.g. web, synthetic-bank, hello)"),
+    cmd: Optional[str] = typer.Option(None, "--cmd", help="Optional shell/command to run."),
+    root: bool = typer.Option(
+        False,
+        "--root",
+        help="Connect as root (break-glass admin). Defaults to non-root 'raios-user'.",
+    ),
+) -> None:
+    """Open an interactive shell inside a deployed application container (defaults to raios-user)."""
+    app_shell(name, cmd=cmd, as_root=root)
 
 
 # --------------------------------------------------
