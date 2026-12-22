@@ -667,7 +667,7 @@
                 <span>raios — verified quickstart &amp; fiber</span>
                 <button class="copy-btn" onclick="copyCode('hero-code', this)">Copy</button>
               </div>
-              <div class="term-body" id="hero-code"><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios region init &amp;&amp; raios region deploy</span></div><div class="term-line"><span class="c-ok">&#10003;</span> <span class="c-out">Region ap-sg-1 Ready • Floci AWS (:4566) • Console :8080/console</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios app deploy synthetic-bank</span></div><div class="term-line"><span class="c-ok">&#10003;</span> <span class="c-out">PostgreSQL + Redis + Silo S3 + Bank API + CronJob (~464 MiB RAM)</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios fiber failover synthetic-bank --to us-west-1</span></div><div class="term-line"><span class="c-ok">&#10003;</span> <span class="c-out">SHA-256 snapshot streamed amd64 &harr; arm64 • Restored in 34.2s</span></div></div>
+              <div class="term-body" id="hero-code"><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios region init &amp;&amp; raios region deploy</span></div><div class="term-line"><span class="c-ok">&#10003;</span> <span class="c-out">Region ap-sg-1 Ready • Floci AWS (:4566) • Console :8080/console</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios app deploy synthetic-bank</span></div><div class="term-line"><span class="c-ok">&#10003;</span> <span class="c-out">PostgreSQL + Redis + Silo S3 + Bank API + CronJob (~464 MiB RAM)</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios fiber failover synthetic-bank --to us-west-1</span></div><div class="term-line"><span class="c-ok">&#10003;</span> <span class="c-out">SHA-256 snapshot streamed amd64 &harr; arm64 • Restored in 29.6s</span></div></div>
             </div>
 
             <div class="pillars-4">
@@ -706,16 +706,16 @@
       </div>
     </section>
 
-    <!-- FLAGSHIP: RAIOS FIBER -->
-    <section id="fiber">
+    <!-- IMMEDIATE MOVING PROOF (LIVE FAILOVER VIDEO) -->
+    <section id="live-demo" style="padding:44px 0 24px;">
       <div class="container">
-        <div class="sec-head">
-          <div class="sec-kicker green">RAIOS Fiber • Live in v0.4.1</div>
-          <h2>Your Machines. One Cloud.</h2>
-          <p>Connect compatible Windows (<code>amd64</code>) and macOS (<code>arm64</code>) laptops into a personal distributed cloud over WireGuard, Tailscale, Headscale, or LAN.</p>
+        <div class="sec-head" style="margin-bottom:24px;">
+          <div class="sec-kicker green">Live Proof &bull; Unedited Recording</div>
+          <h2>29.6s Cross-Arch Failover &amp; 304ms Multi-Region Scale</h2>
+          <p>Windows (<code>amd64</code>) &rarr; MacBook (<code>arm64</code>) SHA-256 logical snapshot failover (PostgreSQL + Redis) followed by live multi-region scaling.</p>
         </div>
 
-        <div id="live-demo" class="shot-card" style="margin:0 auto 28px;max-width:960px;">
+        <div class="shot-card" style="margin:0 auto;max-width:980px;">
           <video
             controls
             autoplay
@@ -730,8 +730,19 @@
           </video>
           <div class="shot-cap">
             <strong>Unedited Live Demo (Windows <code>amd64</code> &rarr; MacBook <code>arm64</code>):</strong>
-            Real-time SHA-256 logical snapshot failover (PostgreSQL + Redis) completed in <strong>29.6s</strong>, followed by multi-region horizontal scale across both laptops in <strong>304ms</strong>.
+            Real-time SHA-256 logical snapshot failover completed in <strong>29.6s</strong>, followed by multi-region horizontal scale across both laptops in <strong>304ms</strong>.
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FLAGSHIP: RAIOS FIBER -->
+    <section id="fiber">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker green">RAIOS Fiber • Live in v0.4.1</div>
+          <h2>Your Machines. One Cloud.</h2>
+          <p>Connect compatible Windows (<code>amd64</code>) and macOS (<code>arm64</code>) laptops into a personal distributed cloud over WireGuard, Tailscale, Headscale, or LAN.</p>
         </div>
 
         <div class="grid-3">
