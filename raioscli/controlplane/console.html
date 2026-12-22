@@ -651,7 +651,10 @@
           <div id="ingress-list" class="empty">Loading...</div>
           <div class="inline-form">
             <input id="ing-name" placeholder="Route / Service name (e.g. synthetic-bank)" />
-            <input id="ing-port" value="8000" style="max-width: 110px;" placeholder="Port" />
+            <input id="ing-port" value="8000" style="max-width: 100px;" placeholder="Port" />
+            <select id="ing-vpc" style="max-width: 165px;" title="Target VPC / Namespace">
+              <option value="raios-workloads">raios-workloads</option>
+            </select>
             <button class="primary" onclick="exposeRoute(this)">Expose Route</button>
           </div>
         </section>
@@ -1350,15 +1353,14 @@
           if (vpcNames.includes(curNs)) sgNsSelect.value = curNs;
         }
 
-        const appVpcSelect = document.getElementById('custom-app-vpc');
-        if (appVpcSelect && vpcs.length) {
-          const curAppVpc = appVpcSelect.value;
-          const appVpcs = vpcs.filter(v => v.type !== 'System').map(v => v.name);
-          if (appVpcs.length) {
-            appVpcSelect.innerHTML = appVpcs.map(n => `<option value="${n}">${n}</option>`).join('');
-            if (appVpcs.includes(curAppVpc)) appVpcSelect.value = curAppVpc;
-          }
-        }
+        const appVpcs = vpcs.filter(v => v.type !== 'System').map(v => v.name);
+        ['custom-app-vpc', 'ing-vpc'].forEach(selId => {
+          const el = document.getElementById(selId);
+          if (!el || !appVpcs.length) return;
+          const curVal = el.value;
+          el.innerHTML = appVpcs.map(n => `<option value="${n}">${n}</option>`).join('');
+          if (appVpcs.includes(curVal)) el.value = curVal;
+        });
 
         const envChoices = Array.from(new Set([
           ...lzEnvs.map(e => e.env),
@@ -1951,13 +1953,14 @@
     async function exposeRoute(btn) {
       const name = document.getElementById('ing-name').value.trim();
       const port = parseInt(document.getElementById('ing-port').value.trim() || '8000', 10);
+      const namespace = document.getElementById('ing-vpc').value || 'raios-workloads';
       if (!name) return;
       await withBusy(btn, async () => {
         try {
-          await api('/ingress/routes', { method: 'POST', body: JSON.stringify({ name, port }) });
+          await api('/ingress/routes', { method: 'POST', body: JSON.stringify({ name, port, namespace }) });
           document.getElementById('ing-name').value = '';
-          notify(`Exposed '${name}' -> http://${name}.localhost:8090`, 'ok');
-          refreshAll();
+          notify(`Exposed '${name}' (${namespace}) -> http://${name}.localhost:8090`, 'ok');
+          refreshAll(true);
         } catch (err) { notify(`Error: ${err.message}`, 'err'); }
       });
     }
