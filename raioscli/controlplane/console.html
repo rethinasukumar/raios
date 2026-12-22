@@ -827,6 +827,16 @@
         <section class="card" style="margin-bottom:18px;">
           <div class="card-header"><h2>Virtual Private Clouds (VPCs / Isolated Namespaces)</h2></div>
           <div id="vpc-list" class="empty">Loading...</div>
+          <div class="inline-form">
+            <input id="vpc-name" placeholder="VPC / Landing Zone name (e.g. staging, uat, payments)" />
+            <select id="vpc-pss" style="max-width:140px;">
+              <option value="restricted">PSS: restricted</option>
+              <option value="baseline">PSS: baseline</option>
+            </select>
+            <input id="vpc-cpu" value="2" style="max-width:85px;" placeholder="CPU" title="CPU Quota" />
+            <input id="vpc-mem" value="2Gi" style="max-width:95px;" placeholder="RAM" title="Memory Quota" />
+            <button class="primary" onclick="createVpc(this)">+ Create VPC</button>
+          </div>
         </section>
 
         <section class="card">
@@ -1314,10 +1324,19 @@
         const sgs = net.security_groups || [];
         document.getElementById('cnt-sg').textContent = sgs.length;
         document.getElementById('vpc-list').innerHTML = vpcs.length
-          ? `<table><tr><th>VPC / Namespace</th><th>Type</th><th>Isolation</th><th>Pods</th><th>SG Rules</th></tr>${vpcs.map(v =>
-              `<tr><td class="mono">${v.name}</td><td>${v.type}</td><td><span class="badge ${v.isolation === 'Default-Deny' ? 'ready' : 'muted'}">${v.isolation}</span></td><td>${v.pods}</td><td>${v.security_groups}</td></tr>`
+          ? `<table><tr><th>VPC / Namespace</th><th>Type</th><th>Isolation</th><th>Pods</th><th>SG Rules</th><th></th></tr>${vpcs.map(v =>
+              `<tr><td class="mono">${v.name}</td><td>${v.type}</td><td><span class="badge ${v.isolation === 'Default-Deny' ? 'ready' : 'muted'}">${v.isolation}</span></td><td>${v.pods}</td><td>${v.security_groups}</td>
+               <td>${v.deletable ? `<button class="danger mini" onclick="openConfirmModal('/network/vpcs/${v.name}', 'VPC ${v.name}')">Delete</button>` : ''}</td></tr>`
             ).join('')}</table>`
           : '<div class="empty">No VPC namespaces detected.</div>';
+
+        const sgNsSelect = document.getElementById('sg-ns');
+        if (sgNsSelect && vpcs.length) {
+          const curNs = sgNsSelect.value;
+          const vpcNames = vpcs.map(v => v.name);
+          sgNsSelect.innerHTML = vpcNames.map(n => `<option value="${n}">${n}</option>`).join('');
+          if (vpcNames.includes(curNs)) sgNsSelect.value = curNs;
+        }
 
         document.getElementById('sg-list').innerHTML = sgs.length
           ? `<table><tr><th>VPC</th><th>Security Group Rule</th><th>Action</th><th>Source</th><th>Target</th><th>Ports</th><th></th></tr>${sgs.map(r =>
@@ -1789,6 +1808,25 @@
           document.getElementById('iam-username').value = '';
           notify(`IAM user '${username}' assigned '${role}' in '${env}'`, 'ok');
           refreshAll();
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function createVpc(btn) {
+      const name = document.getElementById('vpc-name').value.trim();
+      const pss_enforce = document.getElementById('vpc-pss').value;
+      const cpu_limit = document.getElementById('vpc-cpu').value.trim() || '2';
+      const mem_limit = document.getElementById('vpc-mem').value.trim() || '2Gi';
+      if (!name) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/network/vpcs', {
+            method: 'POST',
+            body: JSON.stringify({ name, pss_enforce, cpu_limit, mem_limit }),
+          });
+          document.getElementById('vpc-name').value = '';
+          notify(`Created isolated VPC 'raios-${name.replace(/^raios-/, '')}' (0 MiB RAM)`, 'ok');
+          refreshAll(true);
         } catch (err) { notify(`Error: ${err.message}`, 'err'); }
       });
     }

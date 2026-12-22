@@ -1,5 +1,6 @@
 import json
-from typing import Any
+import re
+from typing import Any, Optional
 import typer
 import yaml
 
@@ -32,18 +33,63 @@ LANDING_ZONE_ENVS: dict[str, dict[str, Any]] = {
 }
 
 
-def build_landing_zone_manifests(env: str) -> str:
+_VPC_NAME_RE = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
+
+
+def validate_vpc_name(name: str) -> str:
+    clean = (name or "").strip().lower().removeprefix("raios-")
+    if not clean or len(clean) > 32 or not _VPC_NAME_RE.match(clean):
+        print("[RAIOS] Invalid VPC name. Use lowercase letters, numbers, and hyphens (e.g. 'staging', 'payments').")
+        raise typer.Exit(code=1)
+    if clean in ("system", "workloads", "default", "kube-system"):
+        print(f"[RAIOS] '{clean}' is a reserved namespace name.")
+        raise typer.Exit(code=1)
+    return clean
+
+
+def build_landing_zone_manifests(
+    env: str,
+    *,
+    pss_enforce: Optional[str] = None,
+    cpu_limit: Optional[str] = None,
+    mem_limit: Optional[str] = None,
+    max_pods: Optional[str] = None,
+) -> str:
     """
-    Build native Kubernetes Zero-Trust Landing Zone manifests for 'dev' or 'prod':
+    Build native Kubernetes Zero-Trust VPC / Landing Zone manifests for 'dev',
+    'prod', or any custom environment (e.g. 'staging', 'payments'):
     - Namespace with Pod Security Standards (PSS) labels
     - Default-deny ingress NetworkPolicy + same-namespace & raios-ingress allow rules
     - ResourceQuota & LimitRange guardrails
     - Least-privilege ServiceAccounts (automountServiceAccountToken=false for workloads) + RBAC
     """
-    if env not in LANDING_ZONE_ENVS:
-        raise ValueError(f"Unsupported Landing Zone environment: {env}")
+    clean_env = (env or "").strip().lower().removeprefix("raios-")
+    if clean_env in LANDING_ZONE_ENVS:
+        base = LANDING_ZONE_ENVS[clean_env]
+        spec = {
+            "namespace": base["namespace"],
+            "pss_enforce": pss_enforce or base["pss_enforce"],
+            "pss_warn": base["pss_warn"],
+            "cpu_limit": cpu_limit or base["cpu_limit"],
+            "mem_limit": mem_limit or base["mem_limit"],
+            "max_pods": max_pods or base["max_pods"],
+        }
+    else:
+        if not clean_env or not _VPC_NAME_RE.match(clean_env):
+            raise ValueError(f"Unsupported Landing Zone / VPC name: {env}")
+        enforce = (pss_enforce or "restricted").strip().lower()
+        if enforce not in ("baseline", "restricted", "privileged"):
+            enforce = "restricted"
+        spec = {
+            "namespace": f"raios-{clean_env}",
+            "pss_enforce": enforce,
+            "pss_warn": "restricted",
+            "cpu_limit": cpu_limit or "2",
+            "mem_limit": mem_limit or "2Gi",
+            "max_pods": max_pods or "15",
+        }
 
-    spec = LANDING_ZONE_ENVS[env]
+    env = clean_env
     ns = spec["namespace"]
     labels = {
         "app.kubernetes.io/managed-by": "raios",
@@ -349,6 +395,59 @@ def ztrust_check(principal: str, action: str, env: str) -> dict[str, Any]:
 # --------------------------------------------------
 # Landing Zone Lifecycle
 # --------------------------------------------------
+
+
+def vpc_create(
+    name: str,
+    *,
+    pss_enforce: str = "restricted",
+    cpu_limit: str = "2",
+    mem_limit: str = "2Gi",
+    max_pods: str = "15",
+) -> dict[str, Any]:
+    """
+    Create a custom isolated VPC / Landing Zone namespace (raios-<name>) with
+    PSS enforcement, default-deny NetworkPolicies, ResourceQuota, and scoped RBAC.
+    """
+    clean = validate_vpc_name(name)
+    context, _, _ = get_kube_namespaces()
+    if not is_available(context=context):
+        print(f"[RAIOS] Kubernetes context '{context}' is not reachable.")
+        raise typer.Exit(code=1)
+
+    manifest = build_landing_zone_manifests(
+        clean,
+        pss_enforce=pss_enforce,
+        cpu_limit=cpu_limit,
+        mem_limit=mem_limit,
+        max_pods=max_pods,
+    )
+    res = apply_manifest_yaml(manifest, namespace=None, context=context)
+    if res.returncode != 0:
+        if res.stderr:
+            print(res.stderr.strip())
+        raise typer.Exit(code=1)
+
+    ns = f"raios-{clean}"
+    print(
+        f"[RAIOS] Custom VPC / Landing Zone ready: {ns} "
+        f"(PSS={pss_enforce}, Quota={cpu_limit} CPU/{mem_limit}, NetPol=default-deny, 0 MiB RAM)"
+    )
+    return {
+        "name": ns,
+        "env": clean,
+        "pss_enforce": pss_enforce,
+        "cpu_limit": cpu_limit,
+        "mem_limit": mem_limit,
+    }
+
+
+def vpc_delete(name: str) -> None:
+    clean = validate_vpc_name(name)
+    ns = f"raios-{clean}"
+    context, _, _ = get_kube_namespaces()
+    run_kubectl("delete", "namespace", ns, "--ignore-not-found=true", context=context)
+    print(f"[RAIOS] Deleted VPC / Landing Zone namespace '{ns}'.")
 
 
 def landing_zone_deploy() -> None:

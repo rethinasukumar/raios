@@ -202,6 +202,8 @@ from raioscli.control.ztrust import (
     landing_zone_deploy,
     landing_zone_destroy,
     landing_zone_status,
+    vpc_create,
+    vpc_delete,
     ztrust_audit,
     ztrust_check,
 )
@@ -1335,6 +1337,25 @@ def lz_destroy_cmd() -> None:
     landing_zone_destroy()
 
 
+@lz_app.command("create")
+def lz_create_cmd(
+    name: str = typer.Argument(..., help="Custom VPC / Landing Zone name (e.g. staging, uat, payments)"),
+    pss: str = typer.Option("restricted", "--pss", help="Pod Security Standard: restricted or baseline."),
+    cpu: str = typer.Option("2", "--cpu", help="CPU ResourceQuota limit (e.g. 2, 4)."),
+    mem: str = typer.Option("2Gi", "--mem", help="Memory ResourceQuota limit (e.g. 2Gi, 4Gi)."),
+) -> None:
+    """Create a custom isolated VPC / Landing Zone namespace (raios-<name>, 0 MiB RAM)."""
+    vpc_create(name, pss_enforce=pss, cpu_limit=cpu, mem_limit=mem)
+
+
+@lz_app.command("delete")
+def lz_delete_cmd(
+    name: str = typer.Argument(..., help="Custom VPC / Landing Zone name to delete (e.g. staging or raios-staging)"),
+) -> None:
+    """Delete a custom VPC / Landing Zone namespace."""
+    vpc_delete(name)
+
+
 @ztrust_app.command("check")
 def ztrust_check_cmd(
     principal: str = typer.Argument(..., help="Principal (dev-deployer, prod-deployer, viewer, workload, admin)"),
@@ -1381,6 +1402,25 @@ def sg_delete_cmd(
 ) -> None:
     """Delete a Security Group NetworkPolicy rule."""
     sg_delete(name, namespace=namespace)
+
+
+@sg_app.command("vpc-create")
+def sg_vpc_create_cmd(
+    name: str = typer.Argument(..., help="Custom VPC name (e.g. staging, payments)"),
+    pss: str = typer.Option("restricted", "--pss", help="Pod Security Standard: restricted or baseline."),
+    cpu: str = typer.Option("2", "--cpu", help="CPU ResourceQuota limit (e.g. 2, 4)."),
+    mem: str = typer.Option("2Gi", "--mem", help="Memory ResourceQuota limit (e.g. 2Gi, 4Gi)."),
+) -> None:
+    """Create an isolated custom VPC namespace with default-deny Security Groups (0 MiB RAM)."""
+    vpc_create(name, pss_enforce=pss, cpu_limit=cpu, mem_limit=mem)
+
+
+@sg_app.command("vpc-delete")
+def sg_vpc_delete_cmd(
+    name: str = typer.Argument(..., help="VPC name to delete (e.g. staging or raios-staging)"),
+) -> None:
+    """Delete a custom VPC namespace."""
+    vpc_delete(name)
 
 
 # --------------------------------------------------

@@ -108,6 +108,8 @@ from raioscli.control.ztrust import (
     landing_zone_deploy,
     landing_zone_destroy,
     run_ztrust_audit,
+    vpc_create,
+    vpc_delete,
 )
 from raioscli.providers import kubernetes as k8s
 
@@ -298,6 +300,13 @@ class SecurityGroupRuleRequest(BaseModel):
     port: int = 5432
     namespace: str = "raios-dev"
     protocol: str = "TCP"
+
+
+class VpcCreateRequest(BaseModel):
+    name: str = Field(min_length=1)
+    pss_enforce: str = "restricted"
+    cpu_limit: str = "2"
+    mem_limit: str = "2Gi"
 
 
 class IamUserRequest(BaseModel):
@@ -1279,6 +1288,31 @@ def delete_sg_rule_api(namespace: str, name: str) -> OperationRecord:
         f"{namespace}/{name}",
         "delete",
         lambda: sg_delete(name, namespace=namespace),
+    )
+
+
+@router.post("/network/vpcs", response_model=OperationRecord, status_code=201, tags=["networking"])
+def create_vpc_api(req: VpcCreateRequest) -> OperationRecord:
+    return _run_tracked(
+        "vpc",
+        req.name,
+        "create",
+        lambda: vpc_create(
+            req.name,
+            pss_enforce=req.pss_enforce,
+            cpu_limit=req.cpu_limit,
+            mem_limit=req.mem_limit,
+        ),
+    )
+
+
+@router.delete("/network/vpcs/{name}", response_model=OperationRecord, tags=["networking"])
+def delete_vpc_api(name: str) -> OperationRecord:
+    return _run_tracked(
+        "vpc",
+        name,
+        "delete",
+        lambda: vpc_delete(name),
     )
 
 

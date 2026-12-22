@@ -182,11 +182,31 @@ def _summarize_netpol(item: dict[str, Any]) -> dict[str, Any]:
 
 def list_vpc_and_security_groups() -> dict[str, Any]:
     """
-    Collect RAIOS VPC-style namespaces and Kubernetes NetworkPolicy Security Groups
-    across raios-workloads, raios-system, raios-dev, and raios-prod.
+    Collect RAIOS VPC-style namespaces (default + dev/prod + any custom
+    Landing Zone VPCs) and Kubernetes NetworkPolicy Security Groups.
     """
     context, system_ns, workloads_ns = get_kube_namespaces()
-    candidates = list(dict.fromkeys([workloads_ns, system_ns, "raios-dev", "raios-prod"]))
+    custom_vpcs: list[str] = []
+    ns_res = run_kubectl(
+        "get",
+        "namespaces",
+        "-l",
+        "raios.io/resource-type=landing-zone",
+        "-o",
+        "json",
+        context=context,
+        timeout=5,
+    )
+    if ns_res.returncode == 0 and ns_res.stdout.strip():
+        try:
+            for item in json.loads(ns_res.stdout).get("items") or []:
+                n = (item.get("metadata") or {}).get("name")
+                if n:
+                    custom_vpcs.append(n)
+        except json.JSONDecodeError:
+            pass
+
+    candidates = list(dict.fromkeys([workloads_ns, system_ns, "raios-dev", "raios-prod", *sorted(custom_vpcs)]))
 
     vpcs: list[dict[str, Any]] = []
     rules: list[dict[str, Any]] = []
@@ -215,7 +235,15 @@ def list_vpc_and_security_groups() -> dict[str, Any]:
         rules.extend(ns_rules)
         has_default_deny = any(r["action"] == "DENY" for r in ns_rules)
 
-        vpc_type = "Landing Zone" if ns in ("raios-dev", "raios-prod") else ("System" if ns == system_ns else "Default")
+        if ns in ("raios-dev", "raios-prod"):
+            vpc_type = "Landing Zone"
+        elif ns == system_ns:
+            vpc_type = "System"
+        elif ns == workloads_ns:
+            vpc_type = "Default"
+        else:
+            vpc_type = "Custom VPC"
+
         vpcs.append(
             {
                 "name": ns,
@@ -223,6 +251,7 @@ def list_vpc_and_security_groups() -> dict[str, Any]:
                 "isolation": "Default-Deny" if has_default_deny else "Open (Default)",
                 "pods": pod_count,
                 "security_groups": len(ns_rules),
+                "deletable": ns not in (workloads_ns, system_ns),
             }
         )
 

@@ -1,11 +1,17 @@
 import json
 from subprocess import CompletedProcess
+import pytest
+import typer
 import yaml
 
 from raioscli.control.network import (
     build_sg_allow_manifest,
     list_vpc_and_security_groups,
     sg_rule_name,
+)
+from raioscli.control.ztrust import (
+    build_landing_zone_manifests,
+    validate_vpc_name,
 )
 
 
@@ -71,3 +77,65 @@ def test_list_vpc_and_security_groups(monkeypatch):
     assert len(data["security_groups"]) == 2
     assert data["security_groups"][0]["action"] == "DENY"
     assert data["security_groups"][1]["ports"] == "TCP 5432"
+
+
+def test_custom_vpc_manifest_and_validation():
+    assert validate_vpc_name("raios-staging") == "staging"
+    with pytest.raises(typer.Exit):
+        validate_vpc_name("system")
+
+    raw = build_landing_zone_manifests(
+        "staging",
+        pss_enforce="restricted",
+        cpu_limit="3",
+        mem_limit="3Gi",
+    )
+    docs = list(yaml.safe_load_all(raw))
+    ns_doc = docs[0]
+    assert ns_doc["kind"] == "Namespace"
+    assert ns_doc["metadata"]["name"] == "raios-staging"
+    assert ns_doc["metadata"]["labels"]["pod-security.kubernetes.io/enforce"] == "restricted"
+    assert ns_doc["metadata"]["labels"]["raios.io/resource-type"] == "landing-zone"
+
+    quota_doc = next(d for d in docs if d["kind"] == "ResourceQuota")
+    assert quota_doc["spec"]["hard"]["limits.cpu"] == "3"
+    assert quota_doc["spec"]["hard"]["limits.memory"] == "3Gi"
+
+
+def test_list_discovers_custom_vpc_namespaces(monkeypatch):
+    monkeypatch.setattr(
+        "raioscli.control.network.namespace_exists",
+        lambda **kw: kw["namespace"] in ("raios-workloads", "raios-staging"),
+    )
+
+    def fake_kubectl(*args, **kwargs):
+        if args[0] == "get" and args[1] == "namespaces":
+            return _ok(json.dumps({"items": [{"metadata": {"name": "raios-staging"}}]}))
+        if args[0] == "get" and args[1] == "networkpolicy":
+            if "raios-staging" in args:
+                return _ok(
+                    json.dumps(
+                        {
+                            "items": [
+                                {
+                                    "metadata": {"name": "raios-default-deny-ingress", "namespace": "raios-staging"},
+                                    "spec": {"podSelector": {}, "policyTypes": ["Ingress"]},
+                                }
+                            ]
+                        }
+                    )
+                )
+            return _ok(json.dumps({"items": []}))
+        if args[0] == "get" and args[1] == "pods":
+            return _ok(json.dumps({"items": []}))
+        return _ok()
+
+    monkeypatch.setattr("raioscli.control.network.run_kubectl", fake_kubectl)
+
+    data = list_vpc_and_security_groups()
+    names = {v["name"]: v for v in data["vpcs"]}
+    assert "raios-staging" in names
+    assert names["raios-staging"]["type"] == "Custom VPC"
+    assert names["raios-staging"]["isolation"] == "Default-Deny"
+    assert names["raios-staging"]["deletable"] is True
+    assert names["raios-workloads"]["deletable"] is False
