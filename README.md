@@ -121,13 +121,18 @@ irm https://getraios.io/install.ps1 | iex
 raios version
 ```
 
-### 2. Verify & Bootstrap Local Region
+### 2. Verify, Bootstrap & Hibernate/Resume Local Region
 
 ```bash
 raios doctor
-raios region init
+raios region init                 # Optional: --name us-west-1 for a second laptop
 raios region deploy
 raios region status
+
+# Day-2 lifecycle (scales workloads to 0 while keeping all PVCs & data intact):
+raios region stop                 # Hibernate region to free laptop RAM
+raios region start                # Resume all workloads + Web Console
+raios region restart              # Clean rolling restart of all workloads
 ```
 
 ### 3. Deploy the Reference Stack (`Synthetic Bank`)
@@ -231,12 +236,12 @@ raios azure enable   # floci-az on port 4577
 
 | Group | Commands |
 | :--- | :--- |
-| **Environment** | `raios doctor`, `raios version`, `raios console [--port 8080]`, `raios logs <name>`, `raios diagnose <name>` |
-| **Region & Nodes** | `raios region init\|show\|deploy\|status\|start\|stop\|restart\|destroy [--delete-data]`, `raios node list\|show\|status\|workloads` |
-| **Compute** | `raios compute create\|start\|stop\|ssh\|list\|delete`, `raios app deploy [--image --vpc]\|shell\|list\|status\|logs\|scale\|restart\|delete`, `raios autoscale set\|list\|delete`, `raios job create\|schedule\|run\|list\|status\|logs\|delete`, `raios function deploy\|list\|status\|invoke\|logs\|delete` |
+| **Environment** | `raios doctor`, `raios version`, `raios console [--host 0.0.0.0 --port 8080]`, `raios logs <name>`, `raios diagnose <name> [--no-ai]` |
+| **Region & Nodes** | `raios region init [--name <region>]\|show\|deploy\|status\|start\|stop\|restart\|destroy [--delete-data]`, `raios node list\|show\|status\|workloads` |
+| **Compute** | `raios compute create\|start\|stop\|ssh [--root]\|list\|delete`, `raios app deploy [--image --vpc]\|shell [--root]\|list\|status\|logs\|scale\|restart\|delete`, `raios autoscale set\|list\|delete`, `raios job create\|schedule\|run\|list\|status\|logs\|delete`, `raios function deploy\|list\|status\|invoke\|logs\|delete` |
 | **Visibility** | `raios compute list`, `raios workload show <name>`, `raios workload events <name>` |
-| **Core Services** | `raios db create\|list\|status\|insights\|credentials\|connect\|logs\|restart\|delete`, `raios docdb create\|list\|status\|credentials\|connect\|logs\|restart\|delete`, `raios queue create\|list\|status\|credentials\|send\|receive\|logs\|restart\|delete`, `raios storage create\|list\|status\|credentials\|endpoint\|put\|get\|objects\|rm\|delete`, `raios registry enable\|list\|status\|disable`, `raios volume create\|list\|status\|delete`, `raios snapshot create\|list\|show\|restore\|export\|import\|delete` |
-| **Networking & Security** | `raios ingress enable\|expose\|list\|delete\|disable`, `raios sg list\|allow\|delete\|vpc-create\|vpc-delete`, `raios iam user\|role`, `raios ztrust landing-zone\|check\|audit`, `raios metrics enable\|status\|show\|disable` |
+| **Core Services** | `raios db create\|list\|status\|insights\|credentials\|connect\|logs\|restart\|delete`, `raios docdb create\|list\|status\|insights\|credentials\|connect\|logs\|restart\|delete`, `raios queue create\|list\|status\|credentials\|send\|receive\|logs\|restart\|delete`, `raios storage create\|list\|status\|credentials\|endpoint\|put\|get\|objects\|rm\|delete`, `raios registry enable\|list\|status\|disable`, `raios volume create\|list\|status\|delete`, `raios snapshot create\|list\|show\|restore\|export\|import\|delete` |
+| **Networking & Security** | `raios ingress enable\|expose [--peers --policy]\|list\|delete\|disable`, `raios sg list\|allow\|delete\|vpc-create\|vpc-delete`, `raios iam user create\|list\|delete`, `raios iam role create\|assign\|list\|delete`, `raios ztrust landing-zone deploy\|status\|create\|delete\|destroy`, `raios ztrust check\|audit`, `raios metrics enable\|status\|show\|disable` |
 | **Federation (Fiber)** | `raios fiber init\|status\|peer add\|list\|remove\|deploy\|scale\|failover` *(note: build custom images multi-arch via `docker buildx --platform linux/amd64,linux/arm64`)* |
 | **Intelligence** | `raios ai enable\|status\|endpoint\|pull\|models\|chat\|disable [--delete-data]` |
 | **Multi-Cloud** | `raios aws enable\|status\|endpoint\|services\|gateway\|disable`, `raios gcp enable\|status\|endpoint\|services\|disable`, `raios azure enable\|status\|endpoint\|services\|disable` |
