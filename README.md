@@ -8,10 +8,51 @@
 
 ## Why RAIOS?
 
-* **Zero Kubernetes YAML for daily dev:** Provision persistent PostgreSQL, FerretDB (MongoDB-compatible NoSQL), Redis, S3-compatible object storage, VM-style Linux compute, custom containers, Jobs/CronJobs, Lambda functions, and Local AI with single commands.
+* **Zero Kubernetes YAML for daily dev:** Provision persistent PostgreSQL (with **0-MiB RDS Performance Insights**), FerretDB (MongoDB-compatible NoSQL), Redis, S3 object storage, Private OCI Container Registry (`localhost:5000`), VM-style Linux compute (`raios-user`), custom containers, Jobs/CronJobs, Lambda functions, Custom VPCs & Security Groups, and Local AI with single commands.
 * **Real services, not just mocks:** `aws rds create-db-instance` through the RAIOS AWS Gateway creates a **real persistent Kubernetes PostgreSQL `StatefulSet + PVC`** that appears in `raios db list` and `raios console`—and auto-syncs credentials to Secrets Manager.
-* **Persistent by default:** Every stateful service (`db`, `docdb`, `queue`, `storage`, `compute`, `floci`) runs on Kubernetes PVCs and preserves data on `delete` / `destroy` unless `--delete-data` is explicitly passed.
-* **Pluggable `RuntimeProvider`:** CLI, Web Console, FastAPI Control Plane, and Protocol Gateways all target a clean `RuntimeProvider` interface (Docker Desktop Kubernetes today; VM/remote runtimes next).
+* **Persistent & frugal by default:** Every stateful service runs on Kubernetes PVCs (preserved on `delete`/`destroy` unless `--delete-data` is passed). The entire running reference stack (Floci + MinIO S3 + PostgreSQL + Redis + Caddy Ingress + Private Registry + Ubuntu VM + Bank API) runs in **~464 MiB RAM and 1% CPU**.
+* **Multi-laptop federated cloud (`RAIOS Fiber`):** Pair Windows (`amd64`) and macOS (`arm64`) laptops over WireGuard/Tailscale/Headscale for cross-architecture SHA-256 failover, multi-region scaling, and automatic Caddy HTTP failover.
+
+---
+
+## Live Console & Real Footprint (~464 MiB Total RAM)
+
+| Live Metrics (464 MiB Full Stack) | RDS Performance Insights (0 MiB RAM) |
+| :---: | :---: |
+| ![RAIOS Metrics 464 MiB](docs/screenshots/metrics-464mi.jpg) | ![RAIOS RDS Performance Insights](docs/screenshots/rds-insights.png) |
+
+| VPC & Security Groups (`+ Create VPC`) | ZTrust & Landing Zone (`95/100` + IAM) |
+| :---: | :---: |
+| ![RAIOS VPC and Security Groups](docs/screenshots/vpc-security-groups.jpg) | ![RAIOS ZTrust and IAM](docs/screenshots/ztrust-iam.jpg) |
+
+### Measured Single-Laptop Footprint (`raios metrics show`)
+
+| Component | Live RAM | Live CPU | Notes |
+| :--- | :---: | :---: | :--- |
+| **Floci (AWS Gateway)** | `182 MiB` | `5m` | Hybrid PVC persistence (`:4566`) |
+| **Silo / MinIO S3** | `134 MiB` | `2m` | S3-compatible object storage + PVC |
+| **Synthetic Bank API** | `51 MiB` | `5m` | FastAPI reference app |
+| **Caddy Local Ingress & DNS** | `29 MiB` | `1m` | `*.localhost` / `*.nip.io` + Global Failover |
+| **PostgreSQL 16** | `23 MiB` | `3m` | StatefulSet + PVC + on-demand `pg_stat` Insights |
+| **Private OCI Registry** | `17 MiB` | `1m` | `registry:2` on `localhost:5000` + 5Gi PVC |
+| **Redis 7 Queue** | `11 MiB` | `10m` | Persistent queue + PVC |
+| **Ubuntu Compute VM** | `3 MiB` | `0m` | Non-root `raios-user` + persistent `/workspace` |
+| **VPC / SG / ZTrust / IAM / RDS Insights / AI** | `0 MiB` | `0m` | Native K8s objects + on-demand `psql` + host Model Runner |
+| **Total Running Cloud Stack** | **~464 MiB** | **27m (~1%)** | Measured live on Docker Desktop Kubernetes |
+
+---
+
+## When to Use What (Honest Comparison)
+
+RAIOS is not trying to replace specialized tools at their own strengths — each tool shines in a different workflow:
+
+| Tool | Best For | Real Persistent DB/S3/VMs? | Web Console & Guardrails (VPC/SG/IAM) | Multi-Cloud & Multi-Laptop | License / Persistence |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **RAIOS (`v0.4.1`)** | All-in-one personal developer cloud on a laptop | **Yes** (K8s PVCs: Postgres, FerretDB, Redis, MinIO, OCI Registry) | **Yes** (Dark Console, VPCs, SGs, ZTrust 0–100, IAM, RDS Insights) | **Yes** (AWS/GCP/Azure + `amd64 ↔ arm64` Fiber failover) | **Apache 2.0** (free persistence & snapshots) |
+| **AWS Emulator** (`aws/aws-emulator`) | Official fast AWS SDK/CLI mock for CI & AI agent loops | No (ephemeral in-memory state) | No (CLI / HTTPS endpoint `:9297`) | AWS-only, single-node | **CC0 1.0** (free, official AWS models) |
+| **LocalStack** | Deepest 3rd-party AWS API breadth (CFN, Step Functions, Cognito) | Emulated (RDS/EKS/persistence on paid tiers) | Paid web app | AWS-only | Mixed (Core free; Pro/Team paid) |
+| **Docker Compose** | Simple 2–5 container local dev with zero K8s | Manual YAML per project | No | Single host | **Apache 2.0** |
+| **Minikube / Kind** | Testing raw Kubernetes clusters, versions & CNIs | You wire everything yourself | Dashboard add-on only | Single-host K8s | **Apache 2.0** |
 
 ---
 
@@ -145,9 +186,10 @@ raios azure enable   # floci-az on port 4577
 | **Applications / Containers** | `Deployment + Service` (`raios app --image`) | ECS / App Runner | Cloud Run | Container Apps |
 | **Jobs & Cron** | `Job` / `CronJob` (`raios job`) | Batch / EventBridge | Cloud Run Jobs | Container Apps Jobs |
 | **Functions** | Floci K8s Pod Executor (`raios function`) | Lambda | Cloud Functions | Azure Functions |
-| **Relational DB** | PostgreSQL `StatefulSet + PVC` (`raios db`) | **RDS** *(via Gateway)* | Cloud SQL | Azure PostgreSQL |
+| **Relational DB** | PostgreSQL `StatefulSet + PVC` (`raios db` + `insights`) | **RDS** + Performance Insights | Cloud SQL | Azure PostgreSQL |
 | **Document DB (NoSQL)** | FerretDB v2 + DocumentDB `StatefulSet + PVC` (`raios docdb`) | DocumentDB / DynamoDB | Firestore (MongoDB) | Cosmos DB (MongoDB) |
 | **Object Storage** | Silo / MinIO `StatefulSet + PVC` (`raios storage`) | S3 | Cloud Storage | Blob Storage |
+| **Container Registry** | Private OCI `registry:2` (`raios registry`, `localhost:5000`) | ECR | Artifact Registry | ACR |
 | **Block Volumes** | Kubernetes `PVC` (`raios volume`) | EBS | Persistent Disk | Managed Disk |
 | **Queues** | Redis `StatefulSet + PVC` (`raios queue`) | SQS | Pub/Sub | Service Bus / Queue |
 | **Secrets** | K8s Secrets + Floci Sync | Secrets Manager | Secret Manager | Key Vault |
@@ -166,11 +208,11 @@ raios azure enable   # floci-az on port 4577
 | :--- | :--- |
 | **Environment** | `raios doctor`, `raios version`, `raios console [--port 8080]`, `raios logs <name>`, `raios diagnose <name>` |
 | **Region & Nodes** | `raios region init\|show\|deploy\|status\|start\|stop\|restart\|destroy [--delete-data]`, `raios node list\|show\|status\|workloads` |
-| **Compute** | `raios compute create\|start\|stop\|ssh\|list\|delete`, `raios app deploy [--image]\|list\|status\|logs\|scale\|restart\|delete`, `raios job create\|schedule\|run\|list\|status\|logs\|delete`, `raios function deploy\|list\|status\|invoke\|logs\|delete` |
+| **Compute** | `raios compute create\|start\|stop\|ssh\|list\|delete`, `raios app deploy [--image --vpc]\|shell\|list\|status\|logs\|scale\|restart\|delete`, `raios autoscale set\|list\|delete`, `raios job create\|schedule\|run\|list\|status\|logs\|delete`, `raios function deploy\|list\|status\|invoke\|logs\|delete` |
 | **Visibility** | `raios compute list`, `raios workload show <name>`, `raios workload events <name>` |
-| **Core Services** | `raios db create\|list\|status\|credentials\|connect\|logs\|restart\|delete`, `raios docdb create\|list\|status\|credentials\|connect\|logs\|restart\|delete`, `raios queue create\|list\|status\|credentials\|send\|receive\|logs\|restart\|delete`, `raios storage create\|list\|status\|credentials\|endpoint\|put\|get\|objects\|rm\|delete`, `raios volume create\|list\|status\|delete`, `raios snapshot create\|list\|show\|restore\|export\|import\|delete` |
-| **Networking & Security** | `raios ingress enable\|expose\|list\|delete\|disable`, `raios sg list\|allow\|delete`, `raios iam user\|role`, `raios ztrust landing-zone\|check\|audit`, `raios metrics enable\|status\|show\|disable` |
-| **Federation (Fiber)** | `raios fiber init\|status\|peer add\|list\|remove\|deploy\|failover` *(note: build custom images multi-arch via `docker buildx --platform linux/amd64,linux/arm64`)* |
+| **Core Services** | `raios db create\|list\|status\|insights\|credentials\|connect\|logs\|restart\|delete`, `raios docdb create\|list\|status\|credentials\|connect\|logs\|restart\|delete`, `raios queue create\|list\|status\|credentials\|send\|receive\|logs\|restart\|delete`, `raios storage create\|list\|status\|credentials\|endpoint\|put\|get\|objects\|rm\|delete`, `raios registry enable\|list\|status\|disable`, `raios volume create\|list\|status\|delete`, `raios snapshot create\|list\|show\|restore\|export\|import\|delete` |
+| **Networking & Security** | `raios ingress enable\|expose\|list\|delete\|disable`, `raios sg list\|allow\|delete\|vpc-create\|vpc-delete`, `raios iam user\|role`, `raios ztrust landing-zone\|check\|audit`, `raios metrics enable\|status\|show\|disable` |
+| **Federation (Fiber)** | `raios fiber init\|status\|peer add\|list\|remove\|deploy\|scale\|failover` *(note: build custom images multi-arch via `docker buildx --platform linux/amd64,linux/arm64`)* |
 | **Intelligence** | `raios ai enable\|status\|endpoint\|pull\|models\|chat\|disable [--delete-data]` |
 | **Multi-Cloud** | `raios aws enable\|status\|endpoint\|services\|gateway\|disable`, `raios gcp enable\|status\|endpoint\|services\|disable`, `raios azure enable\|status\|endpoint\|services\|disable` |
 
@@ -198,7 +240,7 @@ pytest -v
 
 * **`v0.2.0`:** Docker Desktop Kubernetes runtime, Core Services (`compute`, `app`, `job`, `function`, `db`, `docdb`, `queue`, `storage`, `volume`), `Synthetic Bank`, persistent AWS/GCP/Azure Floci compatibility, AWS RDS Protocol Gateway, `RAIOS Intelligence` (Docker Model Runner) + `raios diagnose`, Web Console.
 * **`v0.3.0`:** Region Hibernate/Resume (`start`/`stop`/`restart`), Free SHA-256 **Snapshots & Portable Backups** (`raios snapshot`), Ultra-Thin **Metrics** (`metrics-server` + Console SVG sparklines), **Local Ingress & DNS** (Caddy `*.localhost` / `*.nip.io`), AWS-style **VPC & Security Groups** (`raios sg`), non-root `raios-user` compute, **RAIOS IAM** (users & custom roles), and **`RAIOS ZTrust` + `Landing Zone`**.
-* **`v0.4.0` (Current):** **`RAIOS Fiber`** — Multi-laptop WireGuard/Tailscale/Headscale encrypted federation, Zero-Trust Bearer-token Control Plane pairing, remote `--region` deploy, and cross-architecture (`amd64` ↔ `arm64`) live failover using logical SHA-256 snapshots.
+* **`v0.4.1` (Current):** **`RAIOS Fiber`** (multi-laptop WireGuard/Tailscale/Headscale federation, `amd64 ↔ arm64` live failover, multi-region scaling, Global Caddy failover) + **Private OCI Container Registry** (`localhost:5000`) + **Custom VPCs & Landing Zones** (`+ Create VPC` & `--vpc` deploys) + **Lightweight RDS Performance Insights** (0 MiB RAM) + **Per-Pod CPU/RAM Share Bars** + **HPA Autoscaling**.
 * **`v0.5.0` (Next):** **MySQL / MariaDB** (`raios db --engine mysql`) + **`RAIOS Lakehouse`** (in-process **DuckDB** querying Parquet/CSV/JSON directly from Silo S3 — AWS Athena / GCP BigQuery / Azure Synapse equivalent).
 
 > The original Hyper-V VM runtime prototype is preserved under Git tag `archive/hyperv-runtime`.

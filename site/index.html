@@ -406,6 +406,35 @@
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
+    .shot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 18px;
+      margin-bottom: 32px;
+    }
+    .shot-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+    .shot-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+    .shot-card img {
+      width: 100%;
+      display: block;
+      border-bottom: 1px solid var(--border);
+    }
+    .shot-cap {
+      padding: 12px 16px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .shot-cap strong { color: var(--text); }
+
     /* ROADMAP */
     .roadmap {
       display: grid;
@@ -459,7 +488,8 @@
       </a>
       <nav class="nav-links">
         <a href="#features">Features</a>
-        <a href="#architecture">Architecture</a>
+        <a href="#console">Console</a>
+        <a href="#compare">Compare</a>
         <a href="#multicloud">Multi-Cloud</a>
         <a href="#quickstart">Quick Start</a>
         <a href="#roadmap">Roadmap</a>
@@ -477,7 +507,7 @@
       <div class="container">
         <div class="pill">
           <span class="dot"></span>
-          v0.4.0 • Apache 2.0 Open Source • Multi-Laptop Federated Cloud
+          v0.4.1 • Apache 2.0 Open Source • ~464 MiB Full Cloud Stack
         </div>
         <h1>
           A full persistent <span class="gradient-text">multi-cloud region</span> on a single laptop.
@@ -505,7 +535,11 @@
 
         <div class="stats">
           <div class="stat">
-            <div class="stat-val">18</div>
+            <div class="stat-val">~464 MiB</div>
+            <div class="stat-label">Full Running Cloud Stack</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val">20+</div>
             <div class="stat-label">Cloud Primitives</div>
           </div>
           <div class="stat">
@@ -514,15 +548,11 @@
           </div>
           <div class="stat">
             <div class="stat-val">0 MiB</div>
-            <div class="stat-label">K8s RAM for AI &amp; ZTrust</div>
-          </div>
-          <div class="stat">
-            <div class="stat-val">Free</div>
-            <div class="stat-label">SHA-256 Snapshots &amp; Backups</div>
+            <div class="stat-label">Extra RAM for VPC, IAM &amp; RDS Insights</div>
           </div>
           <div class="stat">
             <div class="stat-val">Apache 2.0</div>
-            <div class="stat-label">Open Source</div>
+            <div class="stat-label">100% Open Source</div>
           </div>
         </div>
       </div>
@@ -573,6 +603,129 @@
             <h3>Visual Control Plane included</h3>
             <p><code>raios region deploy</code> launches a dark-mode Web Console at <code>localhost:8080/console</code> with one-click Synthetic Bank deploy, live logs, and grounded AI diagnostics.</p>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONSOLE & REAL FOOTPRINT -->
+    <section id="console">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">Real Screenshots &amp; Benchmarks</div>
+          <h2>Measured live: 464 MiB RAM, 1% CPU</h2>
+          <p>Real screenshots from a single Windows laptop running Floci, MinIO S3, PostgreSQL 16, Redis, Caddy Ingress, Private OCI Registry, Ubuntu VM, and Synthetic Bank simultaneously.</p>
+        </div>
+
+        <div class="shot-grid">
+          <figure class="shot-card" style="margin:0;">
+            <img src="/screenshots/metrics-464mi.jpg" alt="RAIOS Ultra-Thin Metrics showing 464 MiB total RAM and 1% CPU" loading="lazy" />
+            <figcaption class="shot-cap"><strong>Ultra-Thin Metrics (~30 MiB):</strong> Entire 10-pod cloud stack running in 464 MiB RAM &amp; 27m CPU.</figcaption>
+          </figure>
+          <figure class="shot-card" style="margin:0;">
+            <img src="/screenshots/rds-insights.png" alt="RAIOS RDS Performance Insights for PostgreSQL 16" loading="lazy" />
+            <figcaption class="shot-cap"><strong>RDS Performance Insights (0 MiB RAM):</strong> Live <code>pg_stat</code> cache hit ratio, connections, table scans, and wait events.</figcaption>
+          </figure>
+          <figure class="shot-card" style="margin:0;">
+            <img src="/screenshots/vpc-security-groups.jpg" alt="RAIOS VPC and Security Groups Console" loading="lazy" />
+            <figcaption class="shot-cap"><strong>Custom VPCs &amp; Security Groups (0 MiB RAM):</strong> Create isolated default-deny VPC namespaces and inbound rules.</figcaption>
+          </figure>
+          <figure class="shot-card" style="margin:0;">
+            <img src="/screenshots/ztrust-iam.jpg" alt="RAIOS ZTrust 95/100 Audit and Custom IAM Roles" loading="lazy" />
+            <figcaption class="shot-cap"><strong>ZTrust &amp; IAM (95/100 Grade A):</strong> Pod Security Standards, Policy Simulator, and custom namespace-scoped IAM roles.</figcaption>
+          </figure>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Service / Primitive</th>
+                <th>Measured RAM</th>
+                <th>Measured CPU</th>
+                <th>Engine</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>AWS Compatibility Gateway</td><td><code>182 MiB</code></td><td><code>5m</code></td><td>Floci (hybrid PVC on <code>:4566</code>)</td></tr>
+              <tr><td>Object Storage (S3)</td><td><code>134 MiB</code></td><td><code>2m</code></td><td>Silo / MinIO StatefulSet + PVC</td></tr>
+              <tr><td>Synthetic Bank API</td><td><code>51 MiB</code></td><td><code>5m</code></td><td>FastAPI reference application</td></tr>
+              <tr><td>Local Ingress &amp; DNS</td><td><code>29 MiB</code></td><td><code>1m</code></td><td>Caddy 2 (<code>*.localhost</code> / Global Failover)</td></tr>
+              <tr><td>PostgreSQL 16 + Insights</td><td><code>23 MiB</code></td><td><code>3m</code></td><td><code>postgres:16-alpine</code> + on-demand <code>pg_stat</code></td></tr>
+              <tr><td>Private OCI Registry</td><td><code>17 MiB</code></td><td><code>1m</code></td><td><code>registry:2</code> on <code>localhost:5000</code> + 5Gi PVC</td></tr>
+              <tr><td>Redis 7 Queue</td><td><code>11 MiB</code></td><td><code>10m</code></td><td><code>redis:7-alpine</code> + PVC</td></tr>
+              <tr><td>Ubuntu Compute VM</td><td><code>3 MiB</code></td><td><code>0m</code></td><td>Non-root <code>raios-user</code> + persistent <code>/workspace</code></td></tr>
+              <tr><td>VPC / SG / ZTrust / IAM / Local AI</td><td><code>0 MiB</code></td><td><code>0m</code></td><td>Native K8s objects + host Docker Model Runner</td></tr>
+              <tr><td><strong>Total Running Stack</strong></td><td><strong><code>~464 MiB</code></strong></td><td><strong><code>27m (~1%)</code></strong></td><td><strong>Live Docker Desktop Kubernetes measurement</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- HONEST COMPARISON -->
+    <section id="compare">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">When to Use What</div>
+          <h2>Honest positioning — no hype</h2>
+          <p>Each local tool excels at a different job. Here is where RAIOS fits alongside the official AWS Emulator, LocalStack, Docker Compose, and Minikube.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tool</th>
+                <th>Best For</th>
+                <th>Real Persistent DB / S3 / VMs</th>
+                <th>Console, VPC, SG &amp; IAM</th>
+                <th>Multi-Cloud &amp; Federation</th>
+                <th>License / Persistence</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>RAIOS (<code>v0.4.1</code>)</strong></td>
+                <td>All-in-one personal developer cloud on a laptop</td>
+                <td><strong>Yes</strong> (K8s PVCs: Postgres, FerretDB, Redis, MinIO, OCI Registry)</td>
+                <td><strong>Yes</strong> (Console, Custom VPCs, SGs, ZTrust 0–100, IAM, RDS Insights)</td>
+                <td><strong>Yes</strong> (AWS/GCP/Azure + <code>amd64 ↔ arm64</code> Fiber failover)</td>
+                <td><strong>Apache 2.0</strong> (free persistence &amp; snapshots)</td>
+              </tr>
+              <tr>
+                <td><strong>AWS Emulator</strong><br /><code>aws/aws-emulator</code></td>
+                <td>Official fast AWS SDK/CLI mocking for CI &amp; AI agent loops</td>
+                <td>No (ephemeral in-memory state)</td>
+                <td>No (HTTPS endpoint <code>:9297</code>)</td>
+                <td>AWS-only, single-node</td>
+                <td><strong>CC0 1.0</strong> (official AWS API models)</td>
+              </tr>
+              <tr>
+                <td><strong>LocalStack</strong></td>
+                <td>Deepest 3rd-party AWS API breadth (CFN, Step Functions, Cognito)</td>
+                <td>Emulated (RDS / EKS / persistence on paid tiers)</td>
+                <td>Paid web app</td>
+                <td>AWS-only</td>
+                <td>Mixed (Core free; Pro/Team paid)</td>
+              </tr>
+              <tr>
+                <td><strong>Docker Compose</strong></td>
+                <td>Simple 2–5 container local dev with zero Kubernetes</td>
+                <td>Manual YAML per project</td>
+                <td>No</td>
+                <td>Single host</td>
+                <td><strong>Apache 2.0</strong></td>
+              </tr>
+              <tr>
+                <td><strong>Minikube / Kind</strong></td>
+                <td>Raw Kubernetes cluster testing, versions &amp; CNIs</td>
+                <td>You wire everything yourself</td>
+                <td>Dashboard add-on only</td>
+                <td>Single-host K8s</td>
+                <td><strong>Apache 2.0</strong></td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -649,10 +802,11 @@
               <tr><td>Containers / Apps</td><td><code>raios app</code> (Catalog &amp; <code>--image</code>)</td><td>ECS / App Runner</td><td>Cloud Run</td><td>Container Apps</td></tr>
               <tr><td>Jobs &amp; Cron</td><td><code>raios job</code> (K8s Job / CronJob)</td><td>Batch / EventBridge</td><td>Cloud Run Jobs</td><td>Container Apps Jobs</td></tr>
               <tr><td>Serverless</td><td><code>raios function</code> (K8s Pods)</td><td>Lambda</td><td>Cloud Functions</td><td>Azure Functions</td></tr>
-              <tr><td>Relational SQL</td><td><code>raios db</code> (PostgreSQL 16)</td><td>RDS (Gateway)</td><td>Cloud SQL</td><td>Azure PostgreSQL</td></tr>
+              <tr><td>Relational SQL</td><td><code>raios db</code> (PostgreSQL 16 + Insights)</td><td>RDS + Performance Insights</td><td>Cloud SQL</td><td>Azure PostgreSQL</td></tr>
               <tr><td>Document NoSQL</td><td><code>raios docdb</code> (FerretDB v2)</td><td>DocumentDB / DynamoDB</td><td>Firestore (MongoDB)</td><td>Cosmos DB (MongoDB)</td></tr>
               <tr><td>Queues</td><td><code>raios queue</code> (Redis 7) + Floci</td><td>SQS / SNS</td><td>Pub/Sub</td><td>Service Bus</td></tr>
               <tr><td>Object Storage</td><td><code>raios storage</code> (Silo S3)</td><td>S3</td><td>Cloud Storage</td><td>Blob Storage</td></tr>
+              <tr><td>Container Registry</td><td><code>raios registry</code> (<code>localhost:5000</code>)</td><td>ECR</td><td>Artifact Registry</td><td>ACR</td></tr>
               <tr><td>Block Storage</td><td><code>raios volume</code> (K8s PVCs)</td><td>EBS</td><td>Persistent Disk</td><td>Managed Disk</td></tr>
               <tr><td>Local AI</td><td><code>raios ai</code> (Model Runner)</td><td>Bedrock / OpenAI</td><td>Vertex AI</td><td>Azure OpenAI</td></tr>
               <tr><td>Observability &amp; Metrics</td><td><code>raios logs</code> + <code>raios metrics</code></td><td>CloudWatch</td><td>Cloud Monitoring</td><td>Azure Monitor</td></tr>
@@ -734,13 +888,13 @@
 
         <div class="roadmap">
           <div class="rm-card live">
-            <span class="card-tag green">v0.4.0 • Live Now</span>
-            <h3>RAIOS Fiber — Multi-Laptop Federation</h3>
+            <span class="card-tag green">v0.4.1 • Live Now</span>
+            <h3>RAIOS Fiber, Registry, Custom VPCs &amp; Insights</h3>
             <ul>
-              <li><strong>Encrypted Mesh:</strong> Pair Windows (<code>amd64</code>) &amp; Mac (<code>arm64</code>) laptops over WireGuard / Tailscale / Headscale</li>
-              <li><strong>Cross-Arch Failover:</strong> Stream SHA-256 logical snapshots (<code>pg_dump</code> / RDB / Floci) and restore live</li>
-              <li><strong>RAIOS IAM &amp; ZTrust:</strong> Custom IAM users/roles, non-root <code>raios-user</code> compute, <code>dev</code>/<code>prod</code> Landing Zone</li>
-              <li><strong>Fast Cached Console:</strong> Organized 5-group sidebar, SVG CPU/RAM sparklines, Caddy <code>*.localhost</code> Ingress</li>
+              <li><strong>Encrypted Mesh:</strong> Pair Windows (<code>amd64</code>) &amp; Mac (<code>arm64</code>) laptops over WireGuard / Tailscale / Headscale with live failover &amp; multi-region scale</li>
+              <li><strong>Private OCI Registry:</strong> Persistent <code>registry:2</code> on <code>localhost:5000</code> (~17 MiB RAM) for local <code>docker push</code></li>
+              <li><strong>Custom VPCs &amp; IAM:</strong> <code>+ Create VPC</code>, <code>--vpc</code> app deploys, custom IAM roles, non-root <code>raios-user</code></li>
+              <li><strong>RDS Performance Insights:</strong> On-demand 0-MiB <code>pg_stat</code> metrics + per-pod CPU/RAM share bars</li>
             </ul>
           </div>
 
