@@ -202,11 +202,13 @@ def iam_role_list() -> None:
 
 
 def validate_env(env: str) -> tuple[str, str]:
-    key = env.strip().lower().replace("raios-", "")
-    if key not in ENV_TO_NAMESPACE:
-        print(f"[RAIOS] Invalid environment '{env}'. Available: {', '.join(ENV_TO_NAMESPACE)}.")
-        raise typer.Exit(code=1)
-    return key, ENV_TO_NAMESPACE[key]
+    key = (env or "").strip().lower().removeprefix("raios-")
+    if key in ENV_TO_NAMESPACE:
+        return key, ENV_TO_NAMESPACE[key]
+    if key and len(key) <= 32 and _USER_RE.match(key) and key not in ("system", "default", "kube-system"):
+        return key, f"raios-{key}"
+    print(f"[RAIOS] Invalid environment '{env}'. Use dev, prod, workloads, or a custom VPC name (e.g. staging).")
+    raise typer.Exit(code=1)
 
 
 def user_sa_name(username: str) -> str:

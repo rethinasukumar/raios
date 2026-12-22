@@ -523,7 +523,10 @@
           <div class="inline-form" style="margin-top:10px;padding-top:12px;border-top:1px solid var(--border);">
             <input id="custom-app-name" placeholder="App name (e.g. web-api)" />
             <input id="custom-app-image" placeholder="Container image (e.g. nginx:alpine)" />
-            <input id="custom-app-port" value="80" style="max-width:90px;" />
+            <input id="custom-app-port" value="80" style="max-width:85px;" placeholder="Port" />
+            <select id="custom-app-vpc" style="max-width:165px;" title="Target VPC / Namespace">
+              <option value="raios-workloads">raios-workloads</option>
+            </select>
             <button class="primary" onclick="deployCustomApp(this)">Deploy Container</button>
           </div>
         </section>
@@ -1347,6 +1350,31 @@
           if (vpcNames.includes(curNs)) sgNsSelect.value = curNs;
         }
 
+        const appVpcSelect = document.getElementById('custom-app-vpc');
+        if (appVpcSelect && vpcs.length) {
+          const curAppVpc = appVpcSelect.value;
+          const appVpcs = vpcs.filter(v => v.type !== 'System').map(v => v.name);
+          if (appVpcs.length) {
+            appVpcSelect.innerHTML = appVpcs.map(n => `<option value="${n}">${n}</option>`).join('');
+            if (appVpcs.includes(curAppVpc)) appVpcSelect.value = curAppVpc;
+          }
+        }
+
+        const envChoices = Array.from(new Set([
+          ...lzEnvs.map(e => e.env),
+          ...vpcs.filter(v => v.type !== 'System').map(v => v.name.replace(/^raios-/, '')),
+          'dev',
+          'prod',
+          'workloads',
+        ]));
+        ['zt-env', 'iam-env'].forEach(selId => {
+          const el = document.getElementById(selId);
+          if (!el) return;
+          const curVal = el.value;
+          el.innerHTML = envChoices.map(e => `<option value="${e}">${e}</option>`).join('');
+          if (envChoices.includes(curVal)) el.value = curVal;
+        });
+
         document.getElementById('sg-list').innerHTML = sgs.length
           ? `<table><tr><th>VPC</th><th>Security Group Rule</th><th>Action</th><th>Source</th><th>Target</th><th>Ports</th><th></th></tr>${sgs.map(r =>
               `<tr><td class="mono">${r.namespace}</td><td class="mono">${r.name}</td><td><span class="badge ${r.action === 'DENY' ? 'degraded' : 'ready'}">${r.action}</span></td><td class="mono">${r.source}</td><td class="mono">${r.target}</td><td class="mono">${r.ports}</td>
@@ -1431,11 +1459,11 @@
           : '<div class="empty">No Kubernetes nodes detected.</div>';
 
         document.getElementById('apps-list').innerHTML = apps.length
-          ? `<table><tr><th>Name</th><th>Replicas</th><th>State</th><th></th></tr>${apps.map(a =>
-              `<tr><td class="mono">${a.name}</td><td>${a.ready_replicas}/${a.replicas}</td><td>${badge(a.state)}</td>
+          ? `<table><tr><th>Name</th><th>VPC / Namespace</th><th>Replicas</th><th>State</th><th></th></tr>${apps.map(a =>
+              `<tr><td class="mono">${a.name}</td><td class="mono">${a.namespace || 'raios-workloads'}</td><td>${a.ready_replicas}/${a.replicas}</td><td>${badge(a.state)}</td>
                <td style="white-space:nowrap;">
                  <button class="mini" onclick="openDiagnoseModal('${a.name}')">Diagnose</button>
-                 <button class="danger mini" onclick="openConfirmModal('/apps/${a.name}', 'application ${a.name}')">Delete</button>
+                 <button class="danger mini" onclick="openConfirmModal('/apps/${a.name}?namespace=${encodeURIComponent(a.namespace || 'raios-workloads')}', 'application ${a.name}')">Delete</button>
                </td></tr>`
             ).join('')}</table>`
           : '<div class="empty">No applications deployed.</div>';
@@ -1612,14 +1640,15 @@
       const name = document.getElementById('custom-app-name').value.trim();
       const image = document.getElementById('custom-app-image').value.trim();
       const port = parseInt(document.getElementById('custom-app-port').value.trim() || '80', 10);
+      const namespace = document.getElementById('custom-app-vpc').value || 'raios-workloads';
       if (!name || !image) return;
       await withBusy(btn, async () => {
         try {
-          await api('/apps', { method: 'POST', body: JSON.stringify({ name, image, port, wait: false }) });
+          await api('/apps', { method: 'POST', body: JSON.stringify({ name, image, port, namespace, wait: false }) });
           document.getElementById('custom-app-name').value = '';
           document.getElementById('custom-app-image').value = '';
-          notify(`Deploying container '${name}' (${image})`, 'ok');
-          refreshAll();
+          notify(`Deploying container '${name}' (${image}) in ${namespace}`, 'ok');
+          refreshAll(true);
         } catch (err) { notify(`Error: ${err.message}`, 'err'); }
       });
     }

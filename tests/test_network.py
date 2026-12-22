@@ -139,3 +139,22 @@ def test_list_discovers_custom_vpc_namespaces(monkeypatch):
     assert names["raios-staging"]["isolation"] == "Default-Deny"
     assert names["raios-staging"]["deletable"] is True
     assert names["raios-workloads"]["deletable"] is False
+
+
+def test_app_vpc_and_iam_custom_env_integration():
+    from raioscli.control.app import _resolve_target_namespace
+    from raioscli.control.iam import validate_env
+    from raioscli.control.ztrust import evaluate_ztrust_policy
+
+    assert _resolve_target_namespace("raios-workloads", None) == "raios-workloads"
+    assert _resolve_target_namespace("raios-workloads", "staging") == "raios-staging"
+    assert _resolve_target_namespace("raios-workloads", "raios-prod") == "raios-prod"
+
+    assert validate_env("staging") == ("staging", "raios-staging")
+    assert validate_env("raios-payments") == ("payments", "raios-payments")
+    with pytest.raises(typer.Exit):
+        validate_env("system")
+
+    assert evaluate_ztrust_policy("viewer", "read", "staging")["decision"] == "ALLOW"
+    assert evaluate_ztrust_policy("dev-deployer", "deploy", "staging")["decision"] == "DENY"
+    assert evaluate_ztrust_policy("admin", "deploy", "staging")["decision"] == "ALLOW"

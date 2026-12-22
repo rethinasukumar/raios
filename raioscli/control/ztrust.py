@@ -273,9 +273,9 @@ def evaluate_ztrust_policy(principal: str, action: str, target_env: str) -> dict
     """
     p = (principal or "").strip().lower()
     a = (action or "").strip().lower()
-    env = (target_env or "").strip().lower().replace("raios-", "")
+    env = (target_env or "").strip().lower().removeprefix("raios-")
 
-    if env not in ("dev", "prod", "workloads", "system"):
+    if not env or not _VPC_NAME_RE.match(env):
         return {
             "decision": "DENY",
             "principal": p,

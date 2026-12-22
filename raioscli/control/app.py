@@ -155,6 +155,15 @@ def print_result(result) -> bool:
     return True
 
 
+def _resolve_target_namespace(default_ns: str, namespace: Optional[str]) -> str:
+    if not namespace or not namespace.strip():
+        return default_ns
+    clean = namespace.strip().lower()
+    if clean in ("workloads", "raios-workloads"):
+        return default_ns
+    return clean if clean.startswith("raios-") else f"raios-{clean}"
+
+
 def app_deploy(
     name: str,
     *,
@@ -162,33 +171,35 @@ def app_deploy(
     port: int = 80,
     replicas: int = 1,
     env: Optional[list[str]] = None,
+    namespace: Optional[str] = None,
     wait: bool = True,
     timeout: str = "120s",
 ) -> None:
     if image:
         validate_app_name(name)
         env_list = _parse_env_list(env)
-        context, namespace = get_kube_target()
+        context, default_ns = get_kube_target()
+        target_ns = _resolve_target_namespace(default_ns, namespace)
         manifest_yaml = build_custom_app_manifests(
             name,
-            namespace=namespace,
+            namespace=target_ns,
             image=image,
             port=port,
             replicas=replicas,
             env=env_list,
         )
-        result = apply_manifest_yaml(manifest_yaml, namespace=namespace, context=context)
+        result = apply_manifest_yaml(manifest_yaml, namespace=target_ns, context=context)
         if not print_result(result):
             raise typer.Exit(code=1)
 
         if wait:
-            print(f"[RAIOS] Waiting for rollout of deployment/{name}...")
-            rollout = wait_for_rollout(name, namespace=namespace, context=context, timeout=timeout)
+            print(f"[RAIOS] Waiting for rollout of deployment/{name} in {target_ns}...")
+            rollout = wait_for_rollout(name, namespace=target_ns, context=context, timeout=timeout)
             if not print_result(rollout):
                 raise typer.Exit(code=1)
 
-        endpoint = get_service_endpoint(name, namespace=namespace, context=context)
-        print(f"[RAIOS] Container app deployed: {name} (image={image}, port={port} in {namespace})")
+        endpoint = get_service_endpoint(name, namespace=target_ns, context=context)
+        print(f"[RAIOS] Container app deployed: {name} (image={image}, port={port} in {target_ns})")
         if endpoint:
             print(f"[RAIOS] Service endpoint      : {endpoint}")
         return
@@ -207,13 +218,14 @@ def app_deploy(
         )
         raise typer.Exit(code=1)
 
-    context, namespace = get_kube_target()
+    context, default_ns = get_kube_target()
+    target_ns = _resolve_target_namespace(default_ns, namespace)
     deployment_name = entry["deployment"]
 
     try:
         result = deploy_manifest(
             entry["manifest"],
-            namespace=namespace,
+            namespace=target_ns,
             context=context,
         )
     except FileNotFoundError as exc:
@@ -224,10 +236,10 @@ def app_deploy(
         raise typer.Exit(code=1)
 
     if wait:
-        print(f"[RAIOS] Waiting for rollout of deployment/{deployment_name}...")
+        print(f"[RAIOS] Waiting for rollout of deployment/{deployment_name} in {target_ns}...")
         rollout = wait_for_rollout(
             deployment_name,
-            namespace=namespace,
+            namespace=target_ns,
             context=context,
             timeout=timeout,
         )
@@ -236,11 +248,11 @@ def app_deploy(
 
     endpoint = get_service_endpoint(
         deployment_name,
-        namespace=namespace,
+        namespace=target_ns,
         context=context,
     )
 
-    print(f"[RAIOS] Application deployed: {name} (deployment/{deployment_name} in {namespace})")
+    print(f"[RAIOS] Application deployed: {name} (deployment/{deployment_name} in {target_ns})")
     if endpoint:
         print(f"[RAIOS] Service endpoint   : {endpoint}")
 
@@ -370,7 +382,7 @@ def app_scale(name: str, replicas: int) -> None:
     print(f"[RAIOS] Application scaled: {name} -> {replicas} replica(s)")
 
 
-def app_delete(name: str) -> None:
+def app_delete(name: str, *, namespace: Optional[str] = None) -> None:
     if name == SYNTHETIC_BANK_NAME:
         delete_synthetic_bank()
         return
@@ -382,11 +394,12 @@ def app_delete(name: str) -> None:
             delete_synthetic_bank()
             return
 
-        context, namespace = get_kube_target()
+        context, default_ns = get_kube_target()
+        target_ns = _resolve_target_namespace(default_ns, namespace)
         try:
             result = delete_manifest(
                 entry["manifest"],
-                namespace=namespace,
+                namespace=target_ns,
                 context=context,
             )
         except FileNotFoundError as exc:
@@ -396,22 +409,23 @@ def app_delete(name: str) -> None:
         if not print_result(result):
             raise typer.Exit(code=1)
 
-        print(f"[RAIOS] Application deleted: {app_name}")
+        print(f"[RAIOS] Application deleted: {app_name} ({target_ns})")
         return
 
     # Support deleting custom user-deployed container apps
     validate_app_name(name)
-    context, namespace = get_kube_target()
+    context, default_ns = get_kube_target()
+    target_ns = _resolve_target_namespace(default_ns, namespace)
     res = run_kubectl(
         "delete",
         "deployment,service",
         name,
         "-n",
-        namespace,
+        target_ns,
         "--ignore-not-found=true",
         context=context,
     )
     if not print_result(res):
         raise typer.Exit(code=1)
 
-    print(f"[RAIOS] Application deleted: {name}")
+    print(f"[RAIOS] Application deleted: {name} ({target_ns})")

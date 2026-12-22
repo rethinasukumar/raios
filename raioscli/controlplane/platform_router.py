@@ -225,6 +225,7 @@ class AppCreateRequest(BaseModel):
     image: str | None = None
     port: int = 80
     replicas: int = 1
+    namespace: str | None = None
     wait: bool = False
 
 
@@ -489,22 +490,33 @@ def restart_region_api() -> OperationRecord:
 
 @router.get("/apps", tags=["apps"])
 def list_apps() -> list[dict[str, Any]]:
-    context, _, workloads_ns = get_kube_namespaces()
-    items = _kubectl_items(
+    context, system_ns, workloads_ns = get_kube_namespaces()
+    res = k8s.run_kubectl(
+        "get",
         "deployments",
-        namespace=workloads_ns,
+        "-A",
+        "-l",
+        "app.kubernetes.io/managed-by=raios",
+        "-o",
+        "json",
         context=context,
-        selector="app.kubernetes.io/managed-by=raios",
     )
+    items: list[dict[str, Any]] = []
+    if res.returncode == 0 and res.stdout.strip():
+        try:
+            items = json.loads(res.stdout).get("items") or []
+        except json.JSONDecodeError:
+            items = []
     return [
         {
             "name": (i.get("metadata") or {}).get("name"),
-            "namespace": workloads_ns,
+            "namespace": (i.get("metadata") or {}).get("namespace") or workloads_ns,
             "state": _deployment_state(i),
             "replicas": (i.get("spec") or {}).get("replicas", 1),
             "ready_replicas": (i.get("status") or {}).get("readyReplicas", 0),
         }
         for i in items
+        if (i.get("metadata") or {}).get("namespace") != system_ns
     ]
 
 
@@ -524,14 +536,20 @@ def create_app(req: AppCreateRequest) -> OperationRecord:
             image=req.image,
             port=req.port,
             replicas=req.replicas,
+            namespace=req.namespace,
             wait=req.wait,
         ),
     )
 
 
 @router.delete("/apps/{name}", response_model=OperationRecord, tags=["apps"])
-def remove_app(name: str) -> OperationRecord:
-    return _run_tracked("application", name, "delete", lambda: app_delete(name))
+def remove_app(name: str, namespace: str | None = None) -> OperationRecord:
+    return _run_tracked(
+        "application",
+        name,
+        "delete",
+        lambda: app_delete(name, namespace=namespace),
+    )
 
 
 # --------------------------------------------------

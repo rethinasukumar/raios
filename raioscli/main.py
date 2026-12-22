@@ -724,6 +724,13 @@ def app_deploy_cmd(
     port: int = typer.Option(80, "--port", help="Container/Service HTTP port (used with --image)."),
     replicas: int = typer.Option(1, "--replicas", help="Initial replica count (used with --image)."),
     env: Optional[list[str]] = typer.Option(None, "--env", help="Environment variable KEY=VALUE (repeatable, used with --image)."),
+    vpc: Optional[str] = typer.Option(
+        None,
+        "--vpc",
+        "--namespace",
+        "-n",
+        help="Target VPC / namespace (e.g. raios-workloads, raios-dev, staging). Defaults to raios-workloads.",
+    ),
     wait: bool = typer.Option(
         True,
         "--wait/--no-wait",
@@ -742,6 +749,7 @@ def app_deploy_cmd(
         port=port,
         replicas=replicas,
         env=env,
+        namespace=vpc,
         wait=wait,
         timeout=timeout,
     )
@@ -795,9 +803,16 @@ def app_scale_cmd(
 @workload_app.command("delete")
 def app_delete_cmd(
     name: str = typer.Argument(..., help="Application name (e.g. hello)"),
+    vpc: Optional[str] = typer.Option(
+        None,
+        "--vpc",
+        "--namespace",
+        "-n",
+        help="VPC / namespace where the app is deployed (defaults to raios-workloads).",
+    ),
 ) -> None:
     """Delete a deployed RAIOS application."""
-    app_delete(name)
+    app_delete(name, namespace=vpc)
 
 
 @workload_app.command("shell")
