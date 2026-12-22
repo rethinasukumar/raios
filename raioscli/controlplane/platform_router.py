@@ -41,7 +41,7 @@ from raioscli.control.compute import (
 )
 from raioscli.control.db import db_create, db_delete, db_insights_data
 from raioscli.control.diagnose import build_diagnosis_report
-from raioscli.control.docdb import FERRETDB_PORT, docdb_create, docdb_delete
+from raioscli.control.docdb import FERRETDB_PORT, docdb_create, docdb_delete, docdb_insights_data
 from raioscli.control.fiber import (
     fiber_failover,
     fiber_init,
@@ -805,6 +805,14 @@ def create_docdb(req: DatabaseCreateRequest) -> OperationRecord:
         "create",
         lambda: docdb_create(req.name, size=req.size, wait=req.wait),
     )
+
+
+@router.get("/docdbs/{name}/insights", tags=["docdbs"])
+def get_docdb_insights(name: str) -> dict[str, Any]:
+    try:
+        return docdb_insights_data(name)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @router.delete("/docdbs/{name}", response_model=OperationRecord, tags=["docdbs"])

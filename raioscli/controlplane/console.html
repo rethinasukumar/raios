@@ -1505,6 +1505,7 @@
           ? `<table><tr><th>Name</th><th>Endpoint (MongoDB API)</th><th>State</th><th></th></tr>${docdbs.map(d =>
               `<tr><td class="mono">${d.name}</td><td>${endpointHtml(d.endpoint)}</td><td>${badge(d.state)}</td>
                <td style="white-space:nowrap;">
+                 <button class="mini" onclick="openDbInsightsModal('${d.name}', 'docdb')">Insights</button>
                  <button class="mini" onclick="openDiagnoseModal('${d.name}')">Diagnose</button>
                  <button class="danger mini" onclick="openConfirmModal('/docdbs/${d.name}', 'document DB ${d.name}', true)">Delete</button>
                </td></tr>`
@@ -1689,15 +1690,20 @@
       } catch (err) { notify(`Error: ${err.message}`, 'err'); }
     }
 
-    async function openDbInsightsModal(name) {
-      document.getElementById('diag-title').textContent = `RDS Performance Insights — ${name}`;
+    async function openDbInsightsModal(name, kind = 'db') {
+      const isDocDb = kind === 'docdb';
+      const titlePrefix = isDocDb ? 'DocumentDB Performance Insights' : 'RDS Performance Insights';
+      const endpoint = isDocDb
+        ? `/docdbs/${encodeURIComponent(name)}/insights`
+        : `/databases/${encodeURIComponent(name)}/insights`;
+      document.getElementById('diag-title').textContent = `${titlePrefix} — ${name}`;
       const hb = document.getElementById('diag-health');
       hb.className = 'badge muted';
       hb.textContent = 'Querying pg_stat...';
-      document.getElementById('diag-body').innerHTML = '<div class="empty">Collecting live PostgreSQL performance metrics (0 MiB extra RAM)...</div>';
+      document.getElementById('diag-body').innerHTML = '<div class="empty">Collecting live database performance metrics (0 MiB extra RAM)...</div>';
       document.getElementById('diagnose-modal').classList.add('open');
       try {
-        const d = await api(`/databases/${encodeURIComponent(name)}/insights`);
+        const d = await api(endpoint);
         const st = d.stats || {};
         const c = d.connections || {};
         const hit = Number(st.cache_hit_ratio ?? 100);
@@ -1737,7 +1743,7 @@
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px;">
             <strong>Top Tables &amp; Index Health</strong>
-            <button class="mini" onclick="openDbInsightsModal('${name}')">Refresh</button>
+            <button class="mini" onclick="openDbInsightsModal('${name}', '${kind}')">Refresh</button>
           </div>
           ${tablesHtml}
           <div style="margin:12px 0 6px;"><strong>Sessions &amp; Wait Events</strong></div>

@@ -71,3 +71,44 @@ def test_db_insights_data_parses_pg_stat_json(monkeypatch):
     assert data["connections"]["active"] == 1
     assert data["top_tables"][0]["table_name"] == "accounts"
     assert data["active_queries"][0]["pid"] == 142
+
+
+def test_docdb_insights_data_queries_postgres_container(monkeypatch):
+    from raioscli.control.docdb import docdb_insights_data
+
+    captured = {}
+
+    def fake_exec(target, cmd, **kwargs):
+        captured["target"] = target
+        captured["container"] = kwargs.get("container")
+        return CompletedProcess(
+            args=["kubectl"],
+            returncode=0,
+            stdout=json.dumps(
+                {
+                    "version": "17.4",
+                    "max_connections": 100,
+                    "uptime_seconds": 120,
+                    "db_size_pretty": "12 MB",
+                    "stats": {"cache_hit_ratio": 99.8, "xact_commit": 50, "xact_rollback": 0, "deadlocks": 0},
+                    "connections": {"total": 2, "active": 1, "idle": 1, "waiting": 0},
+                    "active_queries": [],
+                    "top_tables": [],
+                },
+                indent=2,
+            ),
+            stderr="",
+        )
+
+    monkeypatch.setattr("raioscli.control.docdb.get_kube_target", lambda: ("docker-desktop", "raios-workloads"))
+    monkeypatch.setattr(
+        "raioscli.control.docdb.get_secret_data",
+        lambda *a, **kw: {"POSTGRES_USER": "raios", "POSTGRES_DB": "postgres"},
+    )
+    monkeypatch.setattr("raioscli.control.docdb.exec_command", fake_exec)
+
+    data = docdb_insights_data("ploan")
+    assert captured["target"] == "statefulset/raios-docdb-ploan"
+    assert captured["container"] == "postgres"
+    assert data["engine"] == "ferretdb-documentdb"
+    assert data["stats"]["cache_hit_ratio"] == 99.8

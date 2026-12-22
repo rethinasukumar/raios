@@ -743,3 +743,84 @@ def docdb_delete(name: str, *, delete_data: bool = False) -> None:
             f"[RAIOS] Deleted document DB '{name}'. Persistent volume 'data-{res_name}-0' "
             "was preserved (use --delete-data to remove)."
         )
+
+
+def docdb_insights_data(name: str) -> dict:
+    """
+    Collect on-demand DocumentDB / FerretDB v2 Performance Insights from the
+    underlying PostgreSQL 17 + DocumentDB container (0 MiB extra RAM).
+    """
+    from raioscli.control.db import _PG_INSIGHTS_SQL
+
+    validate_docdb_name(name)
+    context, namespace = get_kube_target()
+    res_name = resource_name(name)
+    sec_data = get_secret_data(secret_name(name), namespace=namespace, context=context) or {}
+    user = sec_data.get("POSTGRES_USER") or DOCDB_USER
+    pg_db = sec_data.get("POSTGRES_DB") or "postgres"
+
+    res = exec_command(
+        f"statefulset/{res_name}",
+        ["psql", "-U", user, "-d", pg_db, "-t", "-A", "-c", _PG_INSIGHTS_SQL],
+        namespace=namespace,
+        context=context,
+        container="postgres",
+    )
+    if res.returncode != 0 or not (res.stdout or "").strip():
+        err = (res.stderr or res.stdout or "DocumentDB pod is not ready").strip()
+        raise RuntimeError(f"Failed to query Performance Insights for '{name}': {err}")
+
+    raw = (res.stdout or "").strip()
+    start = raw.find("{")
+    end = raw.rfind("}")
+    if start == -1 or end == -1 or end < start:
+        raise RuntimeError(f"Unexpected Performance Insights output for '{name}': {raw[:200]}")
+    payload = json.loads(raw[start : end + 1])
+    payload["name"] = name
+    payload["database"] = pg_db
+    payload["resource"] = res_name
+    payload["engine"] = "ferretdb-documentdb"
+    return payload
+
+
+def docdb_insights(name: str) -> None:
+    try:
+        data = docdb_insights_data(name)
+    except Exception as exc:
+        print(f"[RAIOS] {exc}")
+        raise typer.Exit(code=1)
+
+    st = data.get("stats") or {}
+    conns = data.get("connections") or {}
+    uptime_s = int(data.get("uptime_seconds") or 0)
+    hrs, rem = divmod(uptime_s, 3600)
+    mins, secs = divmod(rem, 60)
+
+    print(f"\nRAIOS DOCUMENTDB PERFORMANCE INSIGHTS — {data['name']} (FerretDB v2 / PG {data.get('version', '?')})")
+    print("----------------------------------------------------------------------------")
+    print(f"Database Size     : {data.get('db_size_pretty', '0 bytes')}   |   Uptime: {hrs}h {mins}m {secs}s")
+    print(
+        f"Connections       : {conns.get('total', 0)}/{data.get('max_connections', 100)} "
+        f"(active={conns.get('active', 0)}, idle={conns.get('idle', 0)}, "
+        f"waiting={conns.get('waiting', 0)})"
+    )
+    print(
+        f"Cache Hit Ratio   : {st.get('cache_hit_ratio', 100.0)}%   |   "
+        f"Commits: {st.get('xact_commit', 0)}   |   Rollbacks: {st.get('xact_rollback', 0)}   |   "
+        f"Deadlocks: {st.get('deadlocks', 0)}"
+    )
+
+    tables = data.get("top_tables") or []
+    print("\nTOP COLLECTIONS / TABLES")
+    print("----------------------------------------------------------------------------")
+    if not tables:
+        print("No collections created yet.")
+    else:
+        print(f"{'Table / Collection':<28}{'Size':<12}{'Live':<10}{'Dead':<10}{'Seq':<8}{'Idx'}")
+        for t in tables:
+            print(
+                f"{str(t.get('table_name', '')):<28}{str(t.get('total_size', '')):<12}"
+                f"{str(t.get('live_rows', 0)):<10}{str(t.get('dead_rows', 0)):<10}"
+                f"{str(t.get('seq_scan', 0)):<8}{t.get('idx_scan', 0)}"
+            )
+    print("")

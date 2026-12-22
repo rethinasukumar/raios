@@ -88,6 +88,7 @@ from raioscli.control.docdb import (
     docdb_create,
     docdb_credentials,
     docdb_delete,
+    docdb_insights,
     docdb_list,
     docdb_logs,
     docdb_restart,
@@ -1054,6 +1055,14 @@ def docdb_status_cmd(
 ) -> None:
     """Show StatefulSet, Service, and PVC status for a FerretDB database."""
     docdb_status(name)
+
+
+@docdb_app.command("insights")
+def docdb_insights_cmd(
+    name: str = typer.Argument(..., help="Document DB name (e.g. catalog, ploan)"),
+) -> None:
+    """Show lightweight DocumentDB / FerretDB Performance Insights (0 MiB extra RAM)."""
+    docdb_insights(name)
 
 
 @docdb_app.command("credentials")
