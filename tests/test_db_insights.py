@@ -56,7 +56,12 @@ def test_db_insights_data_parses_pg_stat_json(monkeypatch):
     )
     monkeypatch.setattr(
         "raioscli.control.db.exec_command",
-        lambda *a, **kw: CompletedProcess(args=["kubectl"], returncode=0, stdout=json.dumps(sample) + "\n", stderr=""),
+        lambda *a, **kw: CompletedProcess(
+            args=["kubectl"],
+            returncode=0,
+            stdout=json.dumps(sample, indent=2) + "\n",
+            stderr="",
+        ),
     )
 
     data = db_insights_data("bank")

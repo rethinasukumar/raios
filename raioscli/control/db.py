@@ -666,8 +666,12 @@ def db_insights_data(name: str) -> dict:
         err = (res.stderr or res.stdout or "PostgreSQL pod is not ready").strip()
         raise RuntimeError(f"Failed to query Performance Insights for '{name}': {err}")
 
-    raw_lines = [ln.strip() for ln in res.stdout.splitlines() if ln.strip()]
-    payload = json.loads(raw_lines[-1])
+    raw = (res.stdout or "").strip()
+    start = raw.find("{")
+    end = raw.rfind("}")
+    if start == -1 or end == -1 or end < start:
+        raise RuntimeError(f"Unexpected Performance Insights output for '{name}': {raw[:200]}")
+    payload = json.loads(raw[start : end + 1])
     payload["name"] = name
     payload["database"] = db_name
     payload["resource"] = res_name
