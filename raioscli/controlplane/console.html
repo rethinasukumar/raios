@@ -52,23 +52,23 @@
       --panel: #111827;
       --panel-hover: #162033;
       --input: #0b1222;
-      --header-bg: rgba(11, 17, 32, 0.88);
-      --border: #1f2b3e;
+      --header-bg: rgba(11, 17, 32, 0.9);
+      --border: #1e293b;
       --border-strong: #334155;
       --text: #f1f5f9;
       --heading: #e2e8f0;
       --nav-text: #cbd5e1;
       --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-dark: #0284c7;
-      --accent-soft: rgba(56, 189, 248, 0.12);
-      --accent-border: rgba(56, 189, 248, 0.32);
-      --emerald: #34d399;
-      --ok: #22c55e;
+      --accent: #3b82f6;
+      --accent-dark: #1d4ed8;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-border: rgba(59, 130, 246, 0.36);
+      --emerald: #10b981;
+      --ok: #10b981;
       --warn: #f59e0b;
       --err: #ef4444;
-      --badge-ready-bg: rgba(34, 197, 94, 0.16);
-      --badge-ready-fg: #4ade80;
+      --badge-ready-bg: rgba(16, 185, 129, 0.16);
+      --badge-ready-fg: #34d399;
       --badge-start-bg: rgba(245, 158, 11, 0.18);
       --badge-start-fg: #fbbf24;
       --badge-err-bg: rgba(239, 68, 68, 0.18);
@@ -81,7 +81,7 @@
       --danger-hover: #991b1b;
       --toast-bg: #1e293b;
       --toast-shadow: rgba(0, 0, 0, 0.45);
-      --hero-bg: linear-gradient(135deg, rgba(2, 132, 199, 0.16), rgba(15, 23, 42, 0.9));
+      --hero-bg: linear-gradient(135deg, rgba(11, 67, 184, 0.24), rgba(16, 185, 129, 0.1));
       --card-shadow: none;
     }
     * { box-sizing: border-box; }
@@ -242,6 +242,8 @@
     }
     button:hover:not(:disabled) { border-color: var(--accent); background: var(--panel-hover); }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
+    [data-theme="dark"] button.primary { background: #0b43b8; border-color: #1d4ed8; color: #ffffff; }
+    [data-theme="dark"] button.primary:hover:not(:disabled) { background: #1d4ed8; border-color: #3b82f6; }
     button.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
     button.primary:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); color: #ffffff; }
     button.danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-fg); }
@@ -1110,12 +1112,12 @@
     function toggleTheme() {
       const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       applyTheme(next);
-      try { localStorage.setItem('raios_console_theme', next); } catch (_) {}
+      try { localStorage.setItem('raios_console_theme_v2', next); } catch (_) {}
     }
 
     (function initTheme() {
-      let saved = 'light';
-      try { saved = localStorage.getItem('raios_console_theme') || 'light'; } catch (_) {}
+      let saved = 'dark';
+      try { saved = localStorage.getItem('raios_console_theme_v2') || 'dark'; } catch (_) {}
       applyTheme(saved);
     })();
 
@@ -1490,8 +1492,8 @@
         document.getElementById('metrics-mem-now').textContent = `${totals.memory_mi || 0}Mi`;
 
         const hist = metrics.history || [];
-        document.getElementById('spark-cpu').innerHTML = renderSparkline(hist.map(h => h.cpu_m || 0), '#0b43b8', 'm');
-        document.getElementById('spark-mem').innerHTML = renderSparkline(hist.map(h => h.memory_mi || 0), '#059669', 'Mi');
+        document.getElementById('spark-cpu').innerHTML = renderSparkline(hist.map(h => h.cpu_m || 0), '#3b82f6', 'm');
+        document.getElementById('spark-mem').innerHTML = renderSparkline(hist.map(h => h.memory_mi || 0), '#10b981', 'Mi');
 
         const mNodes = metrics.nodes || [];
         document.getElementById('metrics-nodes').innerHTML = metrics.ready && mNodes.length
@@ -1512,7 +1514,7 @@
         };
         document.getElementById('metrics-pods').innerHTML = metrics.ready && mPods.length
           ? `<table><tr><th>Namespace</th><th>Pod</th><th>CPU</th><th>CPU Share</th><th>Memory</th><th>RAM Share</th></tr>${mPods.map(p =>
-              `<tr><td class="mono">${p.namespace}</td><td class="mono">${p.name}</td><td class="mono">${p.cpu_raw}</td><td>${pctBar(p.cpu_pct, '#0b43b8')}</td><td class="mono">${p.memory_raw}</td><td>${pctBar(p.memory_pct, '#059669')}</td></tr>`
+              `<tr><td class="mono">${p.namespace}</td><td class="mono">${p.name}</td><td class="mono">${p.cpu_raw}</td><td>${pctBar(p.cpu_pct, '#3b82f6')}</td><td class="mono">${p.memory_raw}</td><td>${pctBar(p.memory_pct, '#10b981')}</td></tr>`
             ).join('')}</table>`
           : '<div class="empty">No pod metrics available yet.</div>';
 
