@@ -125,7 +125,7 @@ raios version
 
 ```bash
 raios doctor
-raios region init                 # Optional: --name us-west-1 for a second laptop
+raios region init --name us-east-1  # Any custom region name (e.g. eu-central-1, ap-sg-1; default: ap-sg-1)
 raios region deploy
 raios region status
 
