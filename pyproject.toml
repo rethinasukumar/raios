@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "raioscli"
-version = "0.4.0"
-description = "RAIOS - Unified Multi-Cloud + Docker Desktop Kubernetes CLI"
+version = "0.4.1"
+description = "RAIOS — Your Personal Distributed Cloud on Docker Desktop Kubernetes"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
@@ -14,11 +14,29 @@ dependencies = [
     "typer",
     "rich",
     "pyyaml",
+    "fastapi",
+    "pydantic",
+    "uvicorn",
 ]
 
 authors = [
     { name = "Rethina Kumar Sukumar" }
 ]
+
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Systems Administration",
+]
+
+[project.urls]
+Homepage = "https://getraios.io"
+Repository = "https://github.com/rethinasukumar/raios"
+Issues = "https://github.com/rethinasukumar/raios/issues"
 
 [project.scripts]
 raios = "raioscli.main:app"
@@ -33,11 +51,7 @@ include = ["raioscli*"]
 raioscli = ["core/*.yaml", "controlplane/*.html"]
 
 [project.optional-dependencies]
-controlplane = [
-    "fastapi",
-    "pydantic",
-    "uvicorn",
-]
+controlplane = []
 dev = [
     "pytest",
 ]

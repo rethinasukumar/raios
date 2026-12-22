@@ -96,10 +96,21 @@ RAIOS is not trying to replace specialized tools at their own strengths — each
 
 ## 5-Minute Quick Start
 
-### 1. Install
+### 1. Install (One Line)
 
 ```bash
-pip install -e ".[controlplane]"
+# Recommended (isolated CLI install — includes Web Console & Control Plane):
+pipx install git+https://github.com/rethinasukumar/raios.git
+
+# Or via pip:
+pip install git+https://github.com/rethinasukumar/raios.git
+
+# Or 1-line installer (macOS / Linux):
+curl -fsSL https://getraios.io/install.sh | sh
+
+# Windows PowerShell:
+irm https://getraios.io/install.ps1 | iex
+
 raios version
 ```
 
