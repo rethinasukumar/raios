@@ -715,6 +715,25 @@
           <p>Connect compatible Windows (<code>amd64</code>) and macOS (<code>arm64</code>) laptops into a personal distributed cloud over WireGuard, Tailscale, Headscale, or LAN.</p>
         </div>
 
+        <div id="live-demo" class="shot-card" style="margin:0 auto 28px;max-width:960px;">
+          <video
+            controls
+            autoplay
+            loop
+            muted
+            playsinline
+            preload="metadata"
+            poster="/demo-poster.jpg"
+            style="width:100%;display:block;background:#0b1220;"
+          >
+            <source src="/demo-failover.mp4" type="video/mp4" />
+          </video>
+          <div class="shot-cap">
+            <strong>Unedited Live Demo (Windows <code>amd64</code> &rarr; MacBook <code>arm64</code>):</strong>
+            Real-time SHA-256 logical snapshot failover (PostgreSQL + Redis) completed in <strong>29.6s</strong>, followed by multi-region horizontal scale across both laptops in <strong>304ms</strong>.
+          </div>
+        </div>
+
         <div class="grid-3">
           <article class="card">
             <span class="card-tag green">Zero-Trust Pairing</span>
@@ -725,7 +744,7 @@
           <article class="card">
             <span class="card-tag">Cross-Arch Failover</span>
             <h3>Logical SHA-256 Portability</h3>
-            <p><code>raios fiber failover</code> captures architecture-independent snapshots (<code>pg_dump</code>, Redis RDB, Floci JSON), verifies SHA-256 checksums, and restores on the target laptop — verified in <strong>34.2s</strong> across Windows amd64 &harr; Mac arm64.</p>
+            <p><code>raios fiber failover</code> captures architecture-independent snapshots (<code>pg_dump</code>, Redis RDB, Floci JSON), verifies SHA-256 checksums, and restores on the target laptop — verified live in <strong>29.6s</strong> across Windows amd64 &harr; Mac arm64.</p>
           </article>
 
           <article class="card">

@@ -20,6 +20,13 @@
 
 ---
 
+## Live Demo: Cross-Arch Failover (29.6s) & Multi-Region Scale (304ms)
+
+[![Watch Live Windows amd64 to MacBook arm64 Failover Demo](docs/demo-poster.jpg)](https://getraios.io/#live-demo)
+*Click above to watch the unedited live failover & multi-region scale video on [getraios.io/#live-demo](https://getraios.io/#live-demo).*
+
+---
+
 ## Live Console & Real Footprint (~464 MiB Total RAM)
 
 ![RAIOS Web Console Overview](docs/screenshots/console-overview.png)
