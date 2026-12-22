@@ -22,6 +22,8 @@
 
 ## Live Console & Real Footprint (~464 MiB Total RAM)
 
+![RAIOS Web Console Overview](docs/screenshots/console-overview.png)
+
 | Live Metrics (464 MiB Full Stack) | RDS Performance Insights (0 MiB RAM) |
 | :---: | :---: |
 | ![RAIOS Metrics 464 MiB](docs/screenshots/metrics-464mi.jpg) | ![RAIOS RDS Performance Insights](docs/screenshots/rds-insights.png) |
