@@ -494,8 +494,8 @@ def landing_zone_destroy() -> None:
 def landing_zone_status() -> dict[str, Any]:
     context, _, _ = get_kube_namespaces()
     envs: list[dict[str, Any]] = []
-    for env, spec in LANDING_ZONE_ENVS.items():
-        ns = spec["namespace"]
+
+    def _collect_env(env: str, ns: str, pss_enforce: str, *, custom: bool = False) -> dict[str, Any]:
         exists = namespace_exists(namespace=ns, context=context)
         np_count = 0
         quota_count = 0
@@ -514,17 +514,47 @@ def landing_zone_status() -> dict[str, Any]:
                         quota_count = n
                     else:
                         role_count = n
-        envs.append(
-            {
-                "env": env,
-                "namespace": ns,
-                "deployed": exists,
-                "pss_enforce": spec["pss_enforce"],
-                "network_policies": np_count,
-                "quotas": quota_count,
-                "rbac_roles": role_count,
-            }
-        )
+        return {
+            "env": env,
+            "namespace": ns,
+            "deployed": exists,
+            "pss_enforce": pss_enforce,
+            "network_policies": np_count,
+            "quotas": quota_count,
+            "rbac_roles": role_count,
+            "custom": custom,
+        }
+
+    known_ns: set[str] = set()
+    for env, spec in LANDING_ZONE_ENVS.items():
+        known_ns.add(spec["namespace"])
+        envs.append(_collect_env(env, spec["namespace"], spec["pss_enforce"], custom=False))
+
+    ns_res = run_kubectl(
+        "get",
+        "namespaces",
+        "-l",
+        "raios.io/resource-type=landing-zone",
+        "-o",
+        "json",
+        context=context,
+        timeout=5,
+    )
+    if ns_res.returncode == 0 and ns_res.stdout.strip():
+        try:
+            items = json.loads(ns_res.stdout).get("items") or []
+        except json.JSONDecodeError:
+            items = []
+        for item in sorted(items, key=lambda x: (x.get("metadata") or {}).get("name", "")):
+            meta = item.get("metadata") or {}
+            ns = meta.get("name", "")
+            if not ns or ns in known_ns:
+                continue
+            lbls = meta.get("labels") or {}
+            env_name = lbls.get("raios.io/environment") or ns.removeprefix("raios-")
+            pss = lbls.get("pod-security.kubernetes.io/enforce") or "restricted"
+            envs.append(_collect_env(env_name, ns, pss, custom=True))
+
     return {"environments": envs, "ready": all(e["deployed"] for e in envs)}
 
 

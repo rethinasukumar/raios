@@ -861,7 +861,7 @@
         <div class="grid">
           <section class="card">
             <div class="card-header">
-              <h2>Landing Zone (dev &amp; prod Isolation)</h2>
+              <h2>Landing Zone (Isolated Environments)</h2>
               <div style="display:flex;gap:8px;align-items:center;">
                 <span id="zt-score-badge" class="badge muted">...</span>
                 <button class="primary mini" onclick="deployLandingZone(this)">Deploy Landing Zone</button>
@@ -869,6 +869,14 @@
               </div>
             </div>
             <div id="zt-lz-list" class="empty">Loading...</div>
+            <div class="inline-form">
+              <input id="lz-env-name" placeholder="Custom env (e.g. staging, uat)" />
+              <select id="lz-env-pss" style="max-width:135px;">
+                <option value="restricted">PSS: restricted</option>
+                <option value="baseline">PSS: baseline</option>
+              </select>
+              <button class="primary" onclick="createLandingZoneEnv(this)">+ Add Env</button>
+            </div>
           </section>
 
           <section class="card">
@@ -1279,8 +1287,9 @@
 
         const lzEnvs = (ztrust.landing_zone || {}).environments || [];
         document.getElementById('zt-lz-list').innerHTML = lzEnvs.length
-          ? `<table><tr><th>Env</th><th>Namespace</th><th>PSS</th><th>NetPol</th><th>Quotas</th><th>RBAC</th><th>State</th></tr>${lzEnvs.map(e =>
-              `<tr><td class="mono">${e.env}</td><td class="mono">${e.namespace}</td><td class="mono">${e.pss_enforce}</td><td>${e.network_policies}</td><td>${e.quotas}</td><td>${e.rbac_roles}</td><td>${badge(e.deployed ? 'Ready' : 'Disabled')}</td></tr>`
+          ? `<table><tr><th>Env</th><th>Namespace</th><th>PSS</th><th>NetPol</th><th>Quotas</th><th>RBAC</th><th>State</th><th></th></tr>${lzEnvs.map(e =>
+              `<tr><td class="mono">${e.env}</td><td class="mono">${e.namespace}</td><td class="mono">${e.pss_enforce}</td><td>${e.network_policies}</td><td>${e.quotas}</td><td>${e.rbac_roles}</td><td>${badge(e.deployed ? 'Ready' : 'Disabled')}</td>
+               <td>${e.custom ? `<button class="danger mini" onclick="openConfirmModal('/network/vpcs/${e.namespace}', 'Landing Zone ${e.namespace}')">Delete</button>` : ''}</td></tr>`
             ).join('')}</table>`
           : '<div class="empty">Landing Zone not deployed. Click <strong>Deploy Landing Zone</strong>.</div>';
 
@@ -1856,7 +1865,24 @@
         try {
           await api('/ztrust/landing-zone', { method: 'POST' });
           notify('Deployed RAIOS ZTrust Landing Zone (raios-dev & raios-prod)!', 'ok');
-          refreshAll();
+          refreshAll(true);
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function createLandingZoneEnv(btn) {
+      const name = document.getElementById('lz-env-name').value.trim();
+      const pss_enforce = document.getElementById('lz-env-pss').value;
+      if (!name) return;
+      await withBusy(btn, async () => {
+        try {
+          await api('/network/vpcs', {
+            method: 'POST',
+            body: JSON.stringify({ name, pss_enforce, cpu_limit: '2', mem_limit: '2Gi' }),
+          });
+          document.getElementById('lz-env-name').value = '';
+          notify(`Created Landing Zone env 'raios-${name.replace(/^raios-/, '')}' (0 MiB RAM)`, 'ok');
+          refreshAll(true);
         } catch (err) { notify(`Error: ${err.message}`, 'err'); }
       });
     }
