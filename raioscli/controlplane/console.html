@@ -375,6 +375,9 @@
           <button class="nav-item" data-view="snapshots" onclick="switchView('snapshots')">
             <span>Snapshots &amp; Backups</span><span id="cnt-snaps" class="nav-count">0</span>
           </button>
+          <button class="nav-item" data-view="registry" onclick="switchView('registry')">
+            <span>Container Registry</span><span id="nav-registry" class="badge muted">Off</span>
+          </button>
         </div>
       </div>
 
@@ -612,6 +615,22 @@
             <input id="snap-name" placeholder="Snapshot name (optional, e.g. pre-migration)" />
             <button class="primary" onclick="createSnapshot(this)">Create Snapshot</button>
           </div>
+        </section>
+      </div>
+
+      <!-- PRIVATE CONTAINER REGISTRY (ECR / ACR / GAR) -->
+      <div id="view-registry" class="view">
+        <section class="card">
+          <div class="card-header">
+            <h2>Private OCI Container Registry (AWS ECR / GCP GAR / Azure ACR)</h2>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span id="registry-badge" class="badge muted">Loading</span>
+              <button class="primary mini" onclick="enableRegistry(this)">Enable Registry</button>
+              <button class="danger mini" onclick="openConfirmModal('/registry', 'Private Container Registry', true)">Disable</button>
+            </div>
+          </div>
+          <div id="registry-kv" class="kv" style="margin-bottom:14px;"></div>
+          <div id="registry-list" class="empty">Loading...</div>
         </section>
       </div>
 
@@ -964,6 +983,7 @@
       aws: 'AWS Compatibility (Floci)',
       docdbs: 'Document Databases (FerretDB)',
       snapshots: 'Snapshots & Backups',
+      registry: 'Private Container Registry (OCI / ECR)',
       ingress: 'Local Ingress & DNS',
       network: 'VPC & Security Groups',
       multicloud: 'Multi-Cloud (GCP & Azure)',
@@ -1178,6 +1198,7 @@
         iamRoles = [],
         net = { vpcs: [], security_groups: [] },
         fiber = { local: {}, peers: [] },
+        registry = { enabled: false, ready: false, state: 'Disabled', endpoint: 'localhost:5000', repositories: [] },
         ops = [],
       } = snap;
 
@@ -1511,6 +1532,24 @@
             ).join('')}</table>`
           : '<div class="empty">No peer laptops connected yet. Run <span class="mono">raios fiber init</span> on your Mac/second laptop and add it below.</div>';
 
+        const regRepos = registry.repositories || [];
+        document.getElementById('nav-registry').className = `badge ${registry.ready ? 'ready' : (registry.enabled ? 'starting' : 'muted')}`;
+        document.getElementById('nav-registry').textContent = registry.ready ? `${regRepos.length}` : (registry.enabled ? 'Starting' : 'Off');
+        document.getElementById('registry-badge').className = `badge ${registry.ready ? 'ready' : (registry.enabled ? 'starting' : 'muted')}`;
+        document.getElementById('registry-badge').textContent = registry.ready ? 'Ready (~24 MiB)' : registry.state;
+        document.getElementById('registry-kv').innerHTML = `
+          <div class="k">Host Push URL</div><div>${endpointHtml(registry.endpoint)}</div>
+          <div class="k">Cluster Pull URL</div><div>${endpointHtml(registry.cluster_endpoint || '-')}</div>
+          <div class="k">Quick Push</div><div class="mono">docker push ${registry.endpoint || 'localhost:5000'}/my-api:v1</div>
+        `;
+        document.getElementById('registry-list').innerHTML = regRepos.length
+          ? `<table><tr><th>Repository</th><th>Tags</th><th>Deploy Image</th></tr>${regRepos.map(r => {
+              const tag = (r.tags || [])[0] || 'latest';
+              const full = `${registry.endpoint}/${r.name}:${tag}`;
+              return `<tr><td class="mono">${r.name}</td><td class="mono">${(r.tags || []).join(', ') || '-'}</td><td>${endpointHtml(full)}</td></tr>`;
+            }).join('')}</table>`
+          : '<div class="empty">No images pushed yet. Enable Registry and run <span class="mono">docker push localhost:5000/my-api:v1</span>.</div>';
+
         const opsHtml = ops.length
           ? `<table><tr><th>Action</th><th>Resource</th><th>State</th><th>Message</th></tr>${ops.map(o =>
               `<tr><td>${o.action}</td><td class="mono">${o.resource_type}/${o.resource_name}</td><td>${badge(o.state)}</td><td>${o.message}</td></tr>`
@@ -1662,6 +1701,16 @@
           notify(labels[action] || `Region ${action} triggered`, 'ok');
           refreshAll();
         } catch (err) { notify(`Region ${action} failed: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function enableRegistry(btn) {
+      await withBusy(btn, async () => {
+        try {
+          await api('/registry/enable', { method: 'POST' });
+          notify('Enabled Private Container Registry on localhost:5000 (~24 MiB).', 'ok');
+          refreshAll(true);
+        } catch (err) { notify(`Error: ${err.message}`, 'err'); }
       });
     }
 

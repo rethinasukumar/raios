@@ -83,6 +83,7 @@ def build_custom_app_manifests(
     container: dict = {
         "name": name,
         "image": image,
+        "imagePullPolicy": "IfNotPresent",
         "ports": [{"name": "http", "containerPort": port}],
         "resources": {
             "requests": {"cpu": "50m", "memory": "64Mi"},

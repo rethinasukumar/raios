@@ -124,3 +124,9 @@ services:
     gcp: cloud_interconnect
     azure: virtual_wan
     raios: fiber
+
+  registry:
+    aws: ecr
+    gcp: artifact_registry
+    azure: acr
+    raios: registry

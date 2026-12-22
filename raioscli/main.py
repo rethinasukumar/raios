@@ -184,6 +184,12 @@ from raioscli.control.region import (
     init_region,
     show_region,
 )
+from raioscli.control.registry import (
+    REGISTRY_PORT,
+    registry_disable,
+    registry_enable,
+    registry_list,
+)
 from raioscli.control.status import region_status
 from raioscli.control.visibility import (
     compute_list,
@@ -286,6 +292,10 @@ autoscale_app = typer.Typer(
     help="Horizontal Pod Autoscaling (HPA / Compute ASG) powered by metrics-server.",
     no_args_is_help=True,
 )
+registry_app = typer.Typer(
+    help="Private OCI Container Registry (AWS ECR / GCP Artifact Registry / Azure ACR equivalent).",
+    no_args_is_help=True,
+)
 storage_app = typer.Typer(
     help="Manage S3-compatible MinIO object storage buckets and objects.",
     no_args_is_help=True,
@@ -342,6 +352,7 @@ app.add_typer(sg_app, name="sg")
 app.add_typer(iam_app, name="iam")
 app.add_typer(fiber_app, name="fiber")
 app.add_typer(autoscale_app, name="autoscale")
+app.add_typer(registry_app, name="registry")
 app.add_typer(storage_app, name="storage")
 app.add_typer(ai_app, name="ai")
 app.add_typer(aws_app, name="aws")
@@ -1547,6 +1558,42 @@ def autoscale_delete_cmd(
 ) -> None:
     """Remove a RAIOS autoscaling policy."""
     autoscale_delete(name)
+
+
+# --------------------------------------------------
+# Private OCI Container Registry (ECR / GAR / ACR)
+# --------------------------------------------------
+
+
+@registry_app.command("enable")
+def registry_enable_cmd(
+    port: int = typer.Option(REGISTRY_PORT, "--port", help="Registry LoadBalancer port (default: 5000)."),
+    size: str = typer.Option("5Gi", "--size", help="Persistent PVC size for stored OCI images."),
+    wait: bool = typer.Option(True, "--wait/--no-wait", help="Wait until registry pod is ready."),
+    timeout: str = typer.Option("120s", "--timeout", help="Rollout wait timeout."),
+) -> None:
+    """Deploy a persistent private OCI Container Registry (~24 MiB RAM)."""
+    registry_enable(port=port, size=size, wait=wait, timeout=timeout)
+
+
+@registry_app.command("list")
+def registry_list_cmd() -> None:
+    """List repositories and tags stored in the private RAIOS Container Registry."""
+    registry_list()
+
+
+@registry_app.command("status")
+def registry_status_cmd() -> None:
+    """Show status and catalog of the private RAIOS Container Registry."""
+    registry_list()
+
+
+@registry_app.command("disable")
+def registry_disable_cmd(
+    delete_data: bool = typer.Option(False, "--delete-data", help="Also delete the image storage PVC."),
+) -> None:
+    """Disable the private RAIOS Container Registry (preserves image PVC by default)."""
+    registry_disable(delete_data=delete_data)
 
 
 # --------------------------------------------------

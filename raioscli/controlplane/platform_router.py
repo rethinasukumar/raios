@@ -84,6 +84,12 @@ from raioscli.control.network import (
 )
 from raioscli.control.queue import queue_create, queue_delete
 from raioscli.control.region import get_kube_namespaces, load_region_config
+from raioscli.control.registry import (
+    REGISTRY_PORT,
+    registry_disable,
+    registry_enable,
+    registry_status_data,
+)
 from raioscli.control.snapshot import (
     _dir_size,
     _format_bytes,
@@ -1412,6 +1418,36 @@ def remove_fiber_peer_api(region: str) -> OperationRecord:
     )
 
 
+# --------------------------------------------------
+# Private Container Registry API (/registry — ECR/ACR)
+# --------------------------------------------------
+
+
+@router.get("/registry", tags=["storage"])
+def get_registry_api() -> dict[str, Any]:
+    return registry_status_data()
+
+
+@router.post("/registry/enable", response_model=OperationRecord, status_code=201, tags=["storage"])
+def enable_registry_api(port: int = REGISTRY_PORT) -> OperationRecord:
+    return _run_tracked(
+        "registry",
+        "raios-registry",
+        "enable",
+        lambda: registry_enable(port=port, wait=False),
+    )
+
+
+@router.delete("/registry", response_model=OperationRecord, tags=["storage"])
+def disable_registry_api(delete_data: bool = False) -> OperationRecord:
+    return _run_tracked(
+        "registry",
+        "raios-registry",
+        "disable",
+        lambda: registry_disable(delete_data=delete_data),
+    )
+
+
 @router.post("/fiber/failover", response_model=OperationRecord, tags=["federation"])
 def trigger_fiber_failover_api(req: FiberFailoverRequest) -> OperationRecord:
     return _run_tracked(
@@ -1545,6 +1581,7 @@ def get_console_snapshot(fresh: bool = False) -> dict[str, Any]:
         "iamRoles": (list_iam_roles_api, []),
         "net": (get_vpc_security_groups_api, {"vpcs": [], "security_groups": []}),
         "fiber": (get_fiber_status_api, {"local": {}, "peers": []}),
+        "registry": (get_registry_api, {"enabled": False, "ready": False, "state": "Disabled", "endpoint": "localhost:5000", "repositories": []}),
     }
 
     payload: dict[str, Any] = {}
