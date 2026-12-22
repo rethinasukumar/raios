@@ -3,23 +3,86 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RAIOS Developer Cloud Console</title>
+  <title>RAIOS — Your Personal Distributed Cloud Console</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none'%3E%3Crect width='64' height='64' rx='14' fill='%23ffffff'/%3E%3Cpath d='M19 46h24c6.6 0 11.5-4.7 11.5-10.8 0-5.4-3.9-9.8-9.2-10.6C43.7 17.5 37.8 12.5 30.8 12.5c-7.5 0-13.7 5.5-14.7 12.8C11.5 26.4 8 30.6 8 35.8 8 41.5 12.8 46 19 46z' stroke='%230B43B8' stroke-width='4' stroke-linejoin='round' fill='%23F8FAFC'/%3E%3Cpolygon points='31,20 37,23.5 31,27 25,23.5' fill='%23059669'/%3E%3Cpolygon points='25,23.5 31,27 31,32.5 25,29' fill='%230B43B8'/%3E%3Cpolygon points='37,23.5 31,27 31,32.5 37,29' fill='%231D4ED8'/%3E%3Cpolygon points='23.5,31 29.5,34.5 23.5,38 17.5,34.5' fill='%23059669'/%3E%3Cpolygon points='17.5,34.5 23.5,38 23.5,43 17.5,39.5' fill='%230B43B8'/%3E%3Cpolygon points='29.5,34.5 23.5,38 23.5,43 29.5,39.5' fill='%231D4ED8'/%3E%3Cpolygon points='38.5,31 44.5,34.5 38.5,38 32.5,34.5' fill='%23059669'/%3E%3Cpolygon points='32.5,34.5 38.5,38 38.5,43 32.5,39.5' fill='%230B43B8'/%3E%3Cpolygon points='44.5,34.5 38.5,38 38.5,43 44.5,39.5' fill='%231D4ED8'/%3E%3Cpath d='M16 49.5C30 50.5 47 42.5 54 27.5c1.5-3.2 1.2-6.5-1.5-8.5' stroke='%23059669' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E" />
   <style>
     :root {
+      --bg: #f8fafc;
+      --bg-soft: #f1f5f9;
+      --sidebar: #ffffff;
+      --panel: #ffffff;
+      --panel-hover: #f1f5f9;
+      --input: #ffffff;
+      --header-bg: rgba(255, 255, 255, 0.92);
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --heading: #0f172a;
+      --nav-text: #334155;
+      --muted: #64748b;
+      --accent: #0b43b8;
+      --accent-dark: #08338f;
+      --accent-soft: rgba(11, 67, 184, 0.09);
+      --accent-border: rgba(11, 67, 184, 0.28);
+      --emerald: #059669;
+      --ok: #059669;
+      --warn: #d97706;
+      --err: #dc2626;
+      --badge-ready-bg: #ecfdf5;
+      --badge-ready-fg: #047857;
+      --badge-start-bg: #fffbeb;
+      --badge-start-fg: #b45309;
+      --badge-err-bg: #fef2f2;
+      --badge-err-fg: #b91c1c;
+      --badge-muted-bg: #f1f5f9;
+      --count-bg: #f1f5f9;
+      --danger-bg: #fef2f2;
+      --danger-border: #fca5a5;
+      --danger-fg: #b91c1c;
+      --danger-hover: #fee2e2;
+      --toast-bg: #ffffff;
+      --toast-shadow: rgba(15, 23, 42, 0.14);
+      --hero-bg: linear-gradient(135deg, rgba(11, 67, 184, 0.06), rgba(5, 150, 105, 0.06));
+      --card-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    [data-theme="dark"] {
       --bg: #070b14;
+      --bg-soft: #0f172a;
       --sidebar: #0b1120;
       --panel: #111827;
       --panel-hover: #162033;
       --input: #0b1222;
+      --header-bg: rgba(11, 17, 32, 0.88);
       --border: #1f2b3e;
       --border-strong: #334155;
       --text: #f1f5f9;
+      --heading: #e2e8f0;
+      --nav-text: #cbd5e1;
       --muted: #94a3b8;
       --accent: #38bdf8;
       --accent-dark: #0284c7;
+      --accent-soft: rgba(56, 189, 248, 0.12);
+      --accent-border: rgba(56, 189, 248, 0.32);
+      --emerald: #34d399;
       --ok: #22c55e;
       --warn: #f59e0b;
       --err: #ef4444;
+      --badge-ready-bg: rgba(34, 197, 94, 0.16);
+      --badge-ready-fg: #4ade80;
+      --badge-start-bg: rgba(245, 158, 11, 0.18);
+      --badge-start-fg: #fbbf24;
+      --badge-err-bg: rgba(239, 68, 68, 0.18);
+      --badge-err-fg: #f87171;
+      --badge-muted-bg: rgba(148, 163, 184, 0.15);
+      --count-bg: #1e293b;
+      --danger-bg: rgba(127, 29, 29, 0.7);
+      --danger-border: #991b1b;
+      --danger-fg: #fecaca;
+      --danger-hover: #991b1b;
+      --toast-bg: #1e293b;
+      --toast-shadow: rgba(0, 0, 0, 0.45);
+      --hero-bg: linear-gradient(135deg, rgba(2, 132, 199, 0.16), rgba(15, 23, 42, 0.9));
+      --card-shadow: none;
     }
     * { box-sizing: border-box; }
     body {
@@ -50,21 +113,16 @@
       display: flex;
       align-items: center;
       gap: 9px;
-      font-weight: 700;
-      font-size: 1.05rem;
+      font-weight: 800;
+      font-size: 1.12rem;
       letter-spacing: 0.04em;
-    }
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 10px var(--accent);
+      color: var(--accent);
     }
     .brand-sub {
       color: var(--muted);
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       margin-top: 4px;
+      font-weight: 500;
     }
     nav {
       padding: 12px 10px;
@@ -93,12 +151,12 @@
       margin: 0 0 8px;
       padding: 6px 10px;
       font-size: 0.8rem;
-      background: #0f172a;
+      background: var(--bg-soft);
       border: 1px solid var(--border);
       border-radius: 7px;
       color: var(--text);
     }
-    .nav-search:focus { border-color: var(--accent); outline: none; }
+    .nav-search:focus { border-color: var(--accent); outline: none; background: var(--input); }
     .kpi { cursor: pointer; transition: border-color 0.15s ease; }
     .kpi:hover { border-color: var(--accent); }
     .nav-item {
@@ -108,7 +166,7 @@
       width: 100%;
       background: transparent;
       border: 1px solid transparent;
-      color: #cbd5e1;
+      color: var(--nav-text);
       padding: 8px 11px;
       border-radius: 7px;
       cursor: pointer;
@@ -116,19 +174,20 @@
       text-align: left;
       margin-bottom: 2px;
     }
-    .nav-item:hover { background: var(--panel); color: var(--text); }
+    .nav-item:hover { background: var(--panel-hover); color: var(--text); }
     .nav-item.active {
-      background: rgba(56, 189, 248, 0.12);
-      border-color: rgba(56, 189, 248, 0.3);
-      color: #e0f2fe;
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
       font-weight: 600;
     }
     .nav-count {
       font-size: 0.72rem;
       color: var(--muted);
-      background: #1e293b;
+      background: var(--count-bg);
       padding: 1px 7px;
       border-radius: 999px;
+      font-weight: 600;
     }
     .sidebar-foot {
       padding: 12px 16px;
@@ -150,7 +209,7 @@
       align-items: center;
       padding: 14px 28px;
       border-bottom: 1px solid var(--border);
-      background: rgba(11, 17, 32, 0.85);
+      background: var(--header-bg);
       backdrop-filter: blur(8px);
       position: sticky;
       top: 0;
@@ -183,10 +242,10 @@
     }
     button:hover:not(:disabled) { border-color: var(--accent); background: var(--panel-hover); }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
-    button.primary { background: var(--accent-dark); border-color: #0369a1; font-weight: 500; }
-    button.primary:hover:not(:disabled) { background: #0369a1; border-color: var(--accent); }
-    button.danger { background: rgba(127, 29, 29, 0.7); border-color: #991b1b; color: #fecaca; }
-    button.danger:hover:not(:disabled) { background: #991b1b; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
+    button.primary:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); color: #ffffff; }
+    button.danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-fg); }
+    button.danger:hover:not(:disabled) { background: var(--danger-hover); }
     button.mini { padding: 3px 8px; font-size: 0.75rem; }
     main { padding: 24px 28px 60px; max-width: 1260px; width: 100%; }
     .kpi-row {
@@ -200,13 +259,14 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 14px 16px;
+      box-shadow: var(--card-shadow);
     }
     .kpi-label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
     .kpi-val { font-size: 1.45rem; font-weight: 700; margin-top: 6px; }
     .kpi-sub { color: var(--muted); font-size: 0.76rem; margin-top: 3px; }
     .hero-banner {
-      background: linear-gradient(135deg, rgba(2, 132, 199, 0.16), rgba(15, 23, 42, 0.9));
-      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: var(--hero-bg);
+      border: 1px solid var(--accent-border);
       border-radius: 10px;
       padding: 16px 20px;
       margin-bottom: 20px;
@@ -229,6 +289,7 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 18px 20px;
+      box-shadow: var(--card-shadow);
     }
     .card-header {
       display: flex;
@@ -236,7 +297,7 @@
       align-items: center;
       margin-bottom: 14px;
     }
-    .card h2 { margin: 0; font-size: 0.96rem; font-weight: 600; color: #e2e8f0; }
+    .card h2 { margin: 0; font-size: 0.96rem; font-weight: 600; color: var(--heading); }
     .badge {
       display: inline-block;
       padding: 2px 9px;
@@ -244,10 +305,10 @@
       font-size: 0.73rem;
       font-weight: 600;
     }
-    .badge.ready { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
-    .badge.starting { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
-    .badge.degraded, .badge.failed { background: rgba(239, 68, 68, 0.18); color: #f87171; }
-    .badge.muted { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+    .badge.ready { background: var(--badge-ready-bg); color: var(--badge-ready-fg); }
+    .badge.starting { background: var(--badge-start-bg); color: var(--badge-start-fg); }
+    .badge.degraded, .badge.failed { background: var(--badge-err-bg); color: var(--badge-err-fg); }
+    .badge.muted { background: var(--badge-muted-bg); color: var(--muted); }
     .kv { display: grid; grid-template-columns: 155px 1fr; gap: 7px 12px; font-size: 0.86rem; }
     .kv .k { color: var(--muted); }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; }
@@ -274,21 +335,22 @@
       position: fixed;
       bottom: 22px;
       right: 22px;
-      background: #1e293b;
+      background: var(--toast-bg);
+      color: var(--text);
       border: 1px solid var(--accent);
       padding: 11px 16px;
       border-radius: 8px;
       font-size: 0.84rem;
       display: none;
       z-index: 50;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 10px 25px var(--toast-shadow);
     }
-    #toast.err { border-color: var(--err); color: #fecaca; }
-    #toast.ok { border-color: var(--ok); color: #dcfce7; }
+    #toast.err { border-color: var(--err); color: var(--badge-err-fg); }
+    #toast.ok { border-color: var(--ok); color: var(--badge-ready-fg); }
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(2, 6, 23, 0.75);
+      background: rgba(15, 23, 42, 0.55);
       display: none;
       align-items: center;
       justify-content: center;
@@ -302,7 +364,7 @@
       padding: 22px;
       width: 100%;
       max-width: 440px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
     }
     .modal h3 { margin: 0 0 8px; font-size: 1rem; }
     .modal p { margin: 0 0 14px; font-size: 0.86rem; color: var(--muted); }
@@ -311,7 +373,7 @@
       align-items: center;
       gap: 8px;
       font-size: 0.83rem;
-      color: #fca5a5;
+      color: var(--badge-err-fg);
       margin-bottom: 16px;
     }
     .modal-check input { flex: 0; min-width: auto; }
@@ -321,8 +383,23 @@
 <body>
   <aside>
     <div class="brand">
-      <div class="brand-title"><span class="brand-dot"></span>RAIOS CLOUD</div>
-      <div class="brand-sub">Local Developer Cloud Runtime</div>
+      <div class="brand-title">
+        <svg viewBox="0 0 64 64" width="28" height="28" fill="none" aria-hidden="true">
+          <path d="M19 46h24c6.6 0 11.5-4.7 11.5-10.8 0-5.4-3.9-9.8-9.2-10.6C43.7 17.5 37.8 12.5 30.8 12.5c-7.5 0-13.7 5.5-14.7 12.8C11.5 26.4 8 30.6 8 35.8 8 41.5 12.8 46 19 46z" stroke="#0B43B8" stroke-width="4" stroke-linejoin="round" fill="#F8FAFC"/>
+          <polygon points="31,20 37,23.5 31,27 25,23.5" fill="#059669"/>
+          <polygon points="25,23.5 31,27 31,32.5 25,29" fill="#0B43B8"/>
+          <polygon points="37,23.5 31,27 31,32.5 37,29" fill="#1D4ED8"/>
+          <polygon points="23.5,31 29.5,34.5 23.5,38 17.5,34.5" fill="#059669"/>
+          <polygon points="17.5,34.5 23.5,38 23.5,43 17.5,39.5" fill="#0B43B8"/>
+          <polygon points="29.5,34.5 23.5,38 23.5,43 29.5,39.5" fill="#1D4ED8"/>
+          <polygon points="38.5,31 44.5,34.5 38.5,38 32.5,34.5" fill="#059669"/>
+          <polygon points="32.5,34.5 38.5,38 38.5,43 32.5,39.5" fill="#0B43B8"/>
+          <polygon points="44.5,34.5 38.5,38 38.5,43 44.5,39.5" fill="#1D4ED8"/>
+          <path d="M16 49.5C30 50.5 47 42.5 54 27.5c1.5-3.2 1.2-6.5-1.5-8.5" stroke="#059669" stroke-width="3.2" stroke-linecap="round"/>
+        </svg>
+        <span>RAIOS</span>
+      </div>
+      <div class="brand-sub">Your Personal Distributed Cloud</div>
     </div>
     <nav>
       <input id="nav-filter" class="nav-search" placeholder="Filter services..." oninput="filterNav(this.value)" />
@@ -432,6 +509,7 @@
         <span id="header-region" class="badge muted">Loading</span>
       </div>
       <div class="header-actions">
+        <button class="mini" id="theme-toggle" title="Switch Light / Dark theme" onclick="toggleTheme()">&#9790; Dark</button>
         <button class="mini" title="Resume stopped region workloads (PVCs intact)" onclick="regionAction('start', this)">Start Region</button>
         <button class="mini" title="Restart all running region workloads (PVCs intact)" onclick="regionAction('restart', this)">Restart</button>
         <button class="danger mini" title="Hibernate region (scale workloads to 0, preserve all PVCs)" onclick="regionAction('stop', this)">Stop Region</button>
@@ -1022,6 +1100,25 @@
     let autoTimer = null;
     let pendingDelete = null;
 
+    function applyTheme(theme) {
+      const isDark = theme === 'dark';
+      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      const btn = document.getElementById('theme-toggle');
+      if (btn) btn.textContent = isDark ? '☀ Light' : '☾ Dark';
+    }
+
+    function toggleTheme() {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      try { localStorage.setItem('raios_console_theme', next); } catch (_) {}
+    }
+
+    (function initTheme() {
+      let saved = 'light';
+      try { saved = localStorage.getItem('raios_console_theme') || 'light'; } catch (_) {}
+      applyTheme(saved);
+    })();
+
     function toggleGroup(labelEl) {
       const grp = labelEl.closest('.nav-group');
       if (grp) grp.classList.toggle('collapsed');
@@ -1393,8 +1490,8 @@
         document.getElementById('metrics-mem-now').textContent = `${totals.memory_mi || 0}Mi`;
 
         const hist = metrics.history || [];
-        document.getElementById('spark-cpu').innerHTML = renderSparkline(hist.map(h => h.cpu_m || 0), '#38bdf8', 'm');
-        document.getElementById('spark-mem').innerHTML = renderSparkline(hist.map(h => h.memory_mi || 0), '#34d399', 'Mi');
+        document.getElementById('spark-cpu').innerHTML = renderSparkline(hist.map(h => h.cpu_m || 0), '#0b43b8', 'm');
+        document.getElementById('spark-mem').innerHTML = renderSparkline(hist.map(h => h.memory_mi || 0), '#059669', 'Mi');
 
         const mNodes = metrics.nodes || [];
         document.getElementById('metrics-nodes').innerHTML = metrics.ready && mNodes.length
@@ -1415,7 +1512,7 @@
         };
         document.getElementById('metrics-pods').innerHTML = metrics.ready && mPods.length
           ? `<table><tr><th>Namespace</th><th>Pod</th><th>CPU</th><th>CPU Share</th><th>Memory</th><th>RAM Share</th></tr>${mPods.map(p =>
-              `<tr><td class="mono">${p.namespace}</td><td class="mono">${p.name}</td><td class="mono">${p.cpu_raw}</td><td>${pctBar(p.cpu_pct, '#38bdf8')}</td><td class="mono">${p.memory_raw}</td><td>${pctBar(p.memory_pct, '#34d399')}</td></tr>`
+              `<tr><td class="mono">${p.namespace}</td><td class="mono">${p.name}</td><td class="mono">${p.cpu_raw}</td><td>${pctBar(p.cpu_pct, '#0b43b8')}</td><td class="mono">${p.memory_raw}</td><td>${pctBar(p.memory_pct, '#059669')}</td></tr>`
             ).join('')}</table>`
           : '<div class="empty">No pod metrics available yet.</div>';
 

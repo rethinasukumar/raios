@@ -15,7 +15,7 @@ def clean_ops():
 def test_console_ui_html_and_openapi_routes():
     resp = cp_app.console_ui()
     body = resp.body.decode("utf-8")
-    assert "RAIOS Developer Cloud" in body
+    assert "Your Personal Distributed Cloud" in body
     assert "confirm-modal" in body
     assert "Confirm destructive action" in body
 
