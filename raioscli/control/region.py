@@ -85,20 +85,36 @@ def get_kube_namespaces(filename: str = "region.yaml") -> tuple[str, str, str]:
     return k8s["context"], k8s["system_namespace"], k8s["workloads_namespace"]
 
 
-def init_region(filename: str = "region.yaml") -> None:
+def init_region(filename: str = "region.yaml", *, name: str | None = None) -> None:
     """
     Create a local region.yaml definition without deploying anything.
+    If --name is provided, sets (or updates) region.name.
     """
     target = Path(filename)
 
     if target.exists():
+        if name:
+            cfg = load_region_config(filename, required=False)
+            cfg["region"]["name"] = name.strip()
+            with open(target, "w", encoding="utf-8") as f:
+                yaml.safe_dump(cfg, f, sort_keys=False)
+            print(f"[RAIOS] Updated {filename} (region={cfg['region']['name']})")
+            return
         print(f"[RAIOS] {filename} already exists.")
         return
 
-    with open(target, "w", encoding="utf-8") as f:
-        yaml.safe_dump(DEFAULT_REGION, f, sort_keys=False)
+    cfg = {
+        "region": {**DEFAULT_REGION["region"]},
+        "runtime": {**DEFAULT_REGION["runtime"]},
+        "kubernetes": {**DEFAULT_REGION["kubernetes"]},
+    }
+    if name:
+        cfg["region"]["name"] = name.strip()
 
-    print(f"[RAIOS] Created {filename}")
+    with open(target, "w", encoding="utf-8") as f:
+        yaml.safe_dump(cfg, f, sort_keys=False)
+
+    print(f"[RAIOS] Created {filename} (region={cfg['region']['name']})")
 
 
 def show_region(filename: str = "region.yaml") -> None:

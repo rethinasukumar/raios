@@ -453,9 +453,15 @@ def console(
 
 
 @region_app.command("init")
-def region_init_cmd() -> None:
-    """Create a local region.yaml definition without deploying."""
-    init_region()
+def region_init_cmd(
+    name: Optional[str] = typer.Option(
+        None,
+        "--name",
+        help="Optional region name (e.g. ap-sg-1, us-west-1). Defaults to ap-sg-1.",
+    ),
+) -> None:
+    """Create (or rename) a local region.yaml definition without deploying."""
+    init_region(name=name)
 
 
 @region_app.command("show")
