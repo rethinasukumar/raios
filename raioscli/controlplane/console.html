@@ -1404,9 +1404,18 @@
           : '<div class="empty">Metrics server not enabled yet. Click <strong>Enable Metrics</strong> (or run <span class="mono">raios metrics enable</span>) and toggle Auto-refresh.</div>';
 
         const mPods = metrics.pods || [];
+        const pctBar = (pct, color) => {
+          const w = Math.max(0, Math.min(100, Number(pct || 0)));
+          return `<div style="display:flex;align-items:center;gap:8px;min-width:110px;">
+            <div style="flex:1;height:6px;background:rgba(148,163,184,0.16);border-radius:999px;overflow:hidden;">
+              <div style="width:${w}%;height:100%;background:${color};border-radius:999px;"></div>
+            </div>
+            <span class="mono" style="font-size:0.76rem;min-width:42px;text-align:right;">${w.toFixed(1)}%</span>
+          </div>`;
+        };
         document.getElementById('metrics-pods').innerHTML = metrics.ready && mPods.length
-          ? `<table><tr><th>Namespace</th><th>Pod</th><th>CPU</th><th>Memory</th></tr>${mPods.map(p =>
-              `<tr><td class="mono">${p.namespace}</td><td class="mono">${p.name}</td><td class="mono">${p.cpu_raw}</td><td class="mono">${p.memory_raw}</td></tr>`
+          ? `<table><tr><th>Namespace</th><th>Pod</th><th>CPU</th><th>CPU Share</th><th>Memory</th><th>RAM Share</th></tr>${mPods.map(p =>
+              `<tr><td class="mono">${p.namespace}</td><td class="mono">${p.name}</td><td class="mono">${p.cpu_raw}</td><td>${pctBar(p.cpu_pct, '#38bdf8')}</td><td class="mono">${p.memory_raw}</td><td>${pctBar(p.memory_pct, '#34d399')}</td></tr>`
             ).join('')}</table>`
           : '<div class="empty">No pod metrics available yet.</div>';
 

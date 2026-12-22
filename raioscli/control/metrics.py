@@ -335,6 +335,9 @@ def collect_cluster_metrics(*, record: bool = True) -> dict[str, Any]:
 
     total_cpu_m = sum(p["cpu_m"] for p in pods)
     total_mem_mi = sum(p["memory_mi"] for p in pods)
+    for p in pods:
+        p["cpu_pct"] = round((p["cpu_m"] * 100.0) / total_cpu_m, 1) if total_cpu_m > 0 else 0.0
+        p["memory_pct"] = round((p["memory_mi"] * 100.0) / total_mem_mi, 1) if total_mem_mi > 0 else 0.0
     node_cpu_pct = nodes[0]["cpu_pct"] if nodes else 0
     node_mem_pct = nodes[0]["memory_pct"] if nodes else 0
 
@@ -403,10 +406,13 @@ def metrics_show() -> None:
         print("No running pods in RAIOS namespaces.\n")
         return
 
-    print(f"{'Namespace':<18}{'Pod':<34}{'CPU':<10}{'Memory'}")
-    print("------------------------------------------------------------------")
+    print(f"{'Namespace':<18}{'Pod':<34}{'CPU':<9}{'CPU %':<9}{'Memory':<10}{'Mem %'}")
+    print("----------------------------------------------------------------------------------")
     for p in data["pods"]:
-        print(f"{p['namespace']:<18}{p['name']:<34}{p['cpu_raw']:<10}{p['memory_raw']}")
+        print(
+            f"{p['namespace']:<18}{p['name']:<34}{p['cpu_raw']:<9}"
+            f"{str(p.get('cpu_pct', 0)) + '%':<9}{p['memory_raw']:<10}{p.get('memory_pct', 0)}%"
+        )
     t = data["totals"]
-    print("------------------------------------------------------------------")
+    print("----------------------------------------------------------------------------------")
     print(f"Total RAIOS Footprint: {t['cpu_m']}m CPU | {t['memory_mi']}Mi RAM\n")

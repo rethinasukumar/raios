@@ -55,6 +55,8 @@ def test_collect_cluster_metrics_parses_nodes_pods_and_history(monkeypatch):
     assert len(data["pods"]) == 3
     # Sorted descending by memory
     assert data["pods"][0]["name"] == "raios-floci-xyz"
+    assert data["pods"][0]["cpu_pct"] == round((30 * 100.0) / 65, 1)
+    assert data["pods"][0]["memory_pct"] == round((180 * 100.0) / 324, 1)
     assert data["totals"]["cpu_m"] == 65
     assert data["totals"]["memory_mi"] == 324
     assert len(data["history"]) == 1
