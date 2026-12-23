@@ -7,7 +7,7 @@ from raioscli.control.db import db_create, secret_name as db_secret_name
 from raioscli.control.function import function_deploy
 from raioscli.control.job import job_delete, job_schedule
 from raioscli.control.queue import queue_create, secret_name as queue_secret_name
-from raioscli.control.region import get_kube_namespaces
+from raioscli.control.region import get_kube_namespaces, load_region_config
 from raioscli.control.storage import STORE_SECRET_NAME, storage_create
 from raioscli.providers.kubernetes import (
     apply_manifest_yaml,
@@ -33,17 +33,28 @@ def _load_bank_app_source() -> str:
     return app_file.read_text(encoding="utf-8")
 
 
+def _load_bank_ui_source() -> str:
+    ui_file = Path(__file__).resolve().parents[1] / "bundles" / "raios_bank_ui.html"
+    return ui_file.read_text(encoding="utf-8")
+
+
 def build_synthetic_bank_manifests(
     *,
     workloads_namespace: str,
     system_namespace: str,
     app_source: str | None = None,
+    ui_source: str | None = None,
+    region_name: str | None = None,
 ) -> str:
     """
     Build Kubernetes YAML manifests (ConfigMap, ClusterIP Service, Deployment)
-    for the Synthetic Bank API wired to RAIOS PostgreSQL, Redis, MinIO, and Floci.
+    for the RAIOS Bank API + Internet Banking UI wired to PostgreSQL, Redis, MinIO, and Floci.
     """
     source = app_source if app_source is not None else _load_bank_app_source()
+    ui_html = ui_source if ui_source is not None else _load_bank_ui_source()
+    if region_name is None:
+        cfg = load_region_config(required=False)
+        region_name = (cfg.get("region") or {}).get("name", "ap-sg-1")
     floci_url = floci_endpoint_url(system_namespace)
 
     labels = {
@@ -64,6 +75,7 @@ def build_synthetic_bank_manifests(
             },
             "data": {
                 "app.py": source,
+                "index.html": ui_html,
             },
         },
         {
@@ -121,6 +133,11 @@ def build_synthetic_bank_manifests(
                                     {"name": "STATEMENTS_BUCKET", "value": BANK_BUCKET_NAME},
                                     {"name": "FLOCI_ENDPOINT", "value": floci_url},
                                     {"name": "TRANSFER_FUNCTION", "value": BANK_FUNCTION_NAME},
+                                    {"name": "RAIOS_REGION", "value": region_name},
+                                    {
+                                        "name": "POD_NAME",
+                                        "valueFrom": {"fieldRef": {"fieldPath": "metadata.name"}},
+                                    },
                                 ],
                                 "envFrom": [
                                     {"secretRef": {"name": db_secret_name(BANK_DB_NAME)}},
@@ -269,6 +286,7 @@ def deploy_synthetic_bank(*, wait: bool = True, timeout: str = "240s") -> None:
         f"Local Access    : kubectl -n {workloads_ns} port-forward "
         f"svc/{BUNDLE_APP_NAME} {BUNDLE_PORT}:{BUNDLE_PORT}"
     )
+    print(f"RAIOS Bank UI   : http://synthetic-bank.localhost:8090/  (or http://localhost:{BUNDLE_PORT}/)")
     print(f"API Docs        : http://localhost:{BUNDLE_PORT}/docs")
     print()
 

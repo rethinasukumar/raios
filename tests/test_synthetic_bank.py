@@ -30,6 +30,8 @@ def test_build_synthetic_bank_manifests():
     cm, svc, dep = docs
     assert cm["metadata"]["name"] == "synthetic-bank-code"
     assert "FastAPI" in cm["data"]["app.py"]
+    assert "RAIOS Bank" in cm["data"]["index.html"]
+    assert "Active Branch" in cm["data"]["index.html"]
 
     assert svc["metadata"]["name"] == "synthetic-bank"
     assert svc["spec"]["ports"][0]["port"] == 8000

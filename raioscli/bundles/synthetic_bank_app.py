@@ -12,9 +12,12 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import json
 import os
+from pathlib import Path
+import platform
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 
@@ -25,6 +28,8 @@ S3_ENDPOINT = os.environ.get("S3_ENDPOINT", "")
 STATEMENTS_BUCKET = os.environ.get("STATEMENTS_BUCKET", "statements")
 FLOCI_ENDPOINT = os.environ.get("FLOCI_ENDPOINT", "")
 TRANSFER_FUNCTION = os.environ.get("TRANSFER_FUNCTION", "process-transfer")
+RAIOS_REGION = os.environ.get("RAIOS_REGION", "ap-sg-1")
+POD_NAME = os.environ.get("POD_NAME", platform.node() or "synthetic-bank")
 
 
 class AccountCreate(BaseModel):
@@ -133,10 +138,68 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="RAIOS Synthetic Bank API",
-    version="0.2.0",
+    title="RAIOS Bank API",
+    version="0.4.1",
     lifespan=lifespan,
 )
+
+
+def _load_bank_ui_html() -> str:
+    for candidate in (
+        Path(__file__).resolve().parent / "index.html",
+        Path(__file__).resolve().parent / "raios_bank_ui.html",
+    ):
+        if candidate.exists():
+            return candidate.read_text(encoding="utf-8")
+    return "<h1>RAIOS Bank</h1><p>Open <a href='/docs'>/docs</a> for API.</p>"
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def bank_ui() -> HTMLResponse:
+    return HTMLResponse(content=_load_bank_ui_html())
+
+
+@app.get("/meta")
+def bank_meta() -> dict[str, str]:
+    arch = platform.machine().lower()
+    if arch in ("x86_64", "amd64"):
+        arch = "amd64"
+    elif arch in ("aarch64", "arm64"):
+        arch = "arm64"
+    return {
+        "service": "raios-bank",
+        "region": RAIOS_REGION,
+        "arch": arch,
+        "pod": POD_NAME,
+    }
+
+
+@app.get("/transactions")
+def recent_transactions(limit: int = 25) -> list[dict[str, Any]]:
+    conn = _get_pg_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT t.id, t.from_account_id, t.to_account_id, t.kind, t.amount, t.created_at,
+                       fa.owner AS from_owner, ta.owner AS to_owner
+                FROM transactions t
+                LEFT JOIN accounts fa ON fa.id = t.from_account_id
+                LEFT JOIN accounts ta ON ta.id = t.to_account_id
+                ORDER BY t.id DESC
+                LIMIT %s
+                """,
+                (max(1, min(limit, 100)),),
+            )
+            items = []
+            for row in cur.fetchall():
+                item = dict(row)
+                item["amount"] = float(item["amount"])
+                item["created_at"] = item["created_at"].isoformat()
+                items.append(item)
+            return items
+    finally:
+        conn.close()
 
 
 @app.get("/health")

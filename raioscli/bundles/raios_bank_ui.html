@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAIOS Bank — Personal Online Banking</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none'%3E%3Crect width='64' height='64' rx='14' fill='%23ffffff'/%3E%3Cpath d='M19 46h24c6.6 0 11.5-4.7 11.5-10.8 0-5.4-3.9-9.8-9.2-10.6C43.7 17.5 37.8 12.5 30.8 12.5c-7.5 0-13.7 5.5-14.7 12.8C11.5 26.4 8 30.6 8 35.8 8 41.5 12.8 46 19 46z' stroke='%230B43B8' stroke-width='4' stroke-linejoin='round' fill='%23F8FAFC'/%3E%3Cpolygon points='31,20 37,23.5 31,27 25,23.5' fill='%23059669'/%3E%3Cpolygon points='25,23.5 31,27 31,32.5 25,29' fill='%230B43B8'/%3E%3Cpolygon points='37,23.5 31,27 31,32.5 37,29' fill='%231D4ED8'/%3E%3Cpolygon points='23.5,31 29.5,34.5 23.5,38 17.5,34.5' fill='%23059669'/%3E%3Cpolygon points='17.5,34.5 23.5,38 23.5,43 17.5,39.5' fill='%230B43B8'/%3E%3Cpolygon points='29.5,34.5 23.5,38 23.5,43 29.5,39.5' fill='%231D4ED8'/%3E%3Cpolygon points='38.5,31 44.5,34.5 38.5,38 32.5,34.5' fill='%23059669'/%3E%3Cpolygon points='32.5,34.5 38.5,38 38.5,43 32.5,39.5' fill='%230B43B8'/%3E%3Cpolygon points='44.5,34.5 38.5,38 38.5,43 44.5,39.5' fill='%231D4ED8'/%3E%3Cpath d='M16 49.5C30 50.5 47 42.5 54 27.5c1.5-3.2 1.2-6.5-1.5-8.5' stroke='%23059669' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --panel: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: rgba(11, 67, 184, 0.25);
+      --text: #0f172a;
+      --muted: #475569;
+      --cobalt: #0b43b8;
+      --cobalt-dark: #08338f;
+      --cobalt-soft: rgba(11, 67, 184, 0.08);
+      --emerald: #059669;
+      --emerald-dark: #047857;
+      --emerald-soft: #ecfdf5;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      min-height: 66px;
+      padding: 8px 0;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-name {
+      font-weight: 800;
+      font-size: 1.2rem;
+      color: var(--cobalt);
+      letter-spacing: 0.01em;
+      line-height: 1.1;
+    }
+    .brand-sub { font-size: 0.75rem; color: var(--muted); font-weight: 500; }
+    .nav-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .branch-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      border: 1px solid rgba(5, 150, 105, 0.25);
+      color: var(--emerald-dark);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .branch-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--emerald);
+      box-shadow: 0 0 8px rgba(5, 150, 105, 0.6);
+    }
+
+    button, .btn-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled), .btn-link:hover { border-color: var(--cobalt); color: var(--cobalt); background: var(--cobalt-soft); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.primary { background: var(--cobalt); border-color: var(--cobalt); color: #ffffff; }
+    button.primary:hover:not(:disabled) { background: var(--cobalt-dark); border-color: var(--cobalt-dark); color: #ffffff; }
+    button.emerald { background: var(--emerald); border-color: var(--emerald); color: #ffffff; }
+    button.emerald:hover:not(:disabled) { background: var(--emerald-dark); border-color: var(--emerald-dark); color: #ffffff; }
+    button.mini { padding: 5px 10px; font-size: 0.78rem; }
+
+    main { padding: 26px 0 56px; }
+
+    .hero-card {
+      background: linear-gradient(135deg, #0b43b8 0%, #0a3694 60%, #059669 100%);
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 26px 28px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      box-shadow: 0 14px 32px rgba(11, 67, 184, 0.18);
+    }
+    .hero-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; font-weight: 600; }
+    .hero-balance { font-size: clamp(2rem, 4.5vw, 2.85rem); font-weight: 800; letter-spacing: -0.02em; margin: 4px 0; }
+    .hero-note { font-size: 0.88rem; opacity: 0.92; max-width: 540px; }
+
+    .vault-banner {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--emerald);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .vault-banner strong { color: var(--text); }
+
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 24px 0 12px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .section-title h2 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+
+    .acct-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .acct-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .acct-top { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+    .acct-owner { font-weight: 700; font-size: 1rem; color: var(--text); }
+    .acct-num { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .acct-bal { font-size: 1.6rem; font-weight: 800; color: var(--cobalt); letter-spacing: -0.02em; }
+    .acct-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+    }
+    .card h3 { margin: 0 0 14px; font-size: 1rem; font-weight: 700; }
+
+    .form-row { display: grid; gap: 10px; }
+    label.field { display: grid; gap: 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+    input, select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text);
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--cobalt); box-shadow: 0 0 0 3px var(--cobalt-soft); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border); }
+    th { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 700;
+    }
+    .badge.deposit { background: var(--emerald-soft); color: var(--emerald-dark); }
+    .badge.transfer { background: var(--cobalt-soft); color: var(--cobalt); }
+    .mono { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
+    .empty { color: var(--muted); font-size: 0.88rem; padding: 8px 0; }
+
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      max-width: 380px;
+      background: #ffffff;
+      border: 1px solid var(--cobalt);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+      display: none;
+      z-index: 50;
+    }
+    #toast.ok { border-color: var(--emerald); color: var(--emerald-dark); }
+    #toast.err { border-color: var(--danger); color: var(--danger); }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 18px 0 32px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+    }
+    @media (max-width: 640px) {
+      .hero-card { padding: 20px; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <svg viewBox="0 0 64 64" width="36" height="36" fill="none" aria-hidden="true">
+          <path d="M19 46h24c6.6 0 11.5-4.7 11.5-10.8 0-5.4-3.9-9.8-9.2-10.6C43.7 17.5 37.8 12.5 30.8 12.5c-7.5 0-13.7 5.5-14.7 12.8C11.5 26.4 8 30.6 8 35.8 8 41.5 12.8 46 19 46z" stroke="#0B43B8" stroke-width="4" stroke-linejoin="round" fill="#F8FAFC"/>
+          <polygon points="31,20 37,23.5 31,27 25,23.5" fill="#059669"/>
+          <polygon points="25,23.5 31,27 31,32.5 25,29" fill="#0B43B8"/>
+          <polygon points="37,23.5 31,27 31,32.5 37,29" fill="#1D4ED8"/>
+          <polygon points="23.5,31 29.5,34.5 23.5,38 17.5,34.5" fill="#059669"/>
+          <polygon points="17.5,34.5 23.5,38 23.5,43 17.5,39.5" fill="#0B43B8"/>
+          <polygon points="29.5,34.5 23.5,38 23.5,43 29.5,39.5" fill="#1D4ED8"/>
+          <polygon points="38.5,31 44.5,34.5 38.5,38 32.5,34.5" fill="#059669"/>
+          <polygon points="32.5,34.5 38.5,38 38.5,43 32.5,39.5" fill="#0B43B8"/>
+          <polygon points="44.5,34.5 38.5,38 38.5,43 44.5,39.5" fill="#1D4ED8"/>
+          <path d="M16 49.5C30 50.5 47 42.5 54 27.5c1.5-3.2 1.2-6.5-1.5-8.5" stroke="#059669" stroke-width="3.2" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <div class="brand-name">RAIOS Bank</div>
+          <div class="brand-sub">Personal Online Banking &bull; Live Cloud Demo</div>
+        </div>
+      </div>
+
+      <div class="nav-right">
+        <span class="branch-pill" id="branch-pill" title="Active RAIOS region serving your bank right now">
+          <span class="branch-dot"></span>
+          <span id="branch-label">Active Branch: loading...</span>
+        </span>
+        <button class="mini" onclick="loadAll()">Refresh</button>
+        <a class="btn-link" href="/docs" target="_blank" rel="noopener">API Docs &nearr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero-card">
+      <div>
+        <div class="hero-label">Total Vault Balance</div>
+        <div class="hero-balance" id="total-balance">$0.00</div>
+        <div class="hero-note">
+          Real balances stored in a persistent PostgreSQL database on your own machine — not mock data.
+        </div>
+      </div>
+      <div id="starter-wrap" style="display:none;">
+        <button class="emerald" onclick="seedStarterAccounts(this)">+ Create Demo Accounts ($12,500)</button>
+      </div>
+    </section>
+
+    <div class="vault-banner">
+      <div>
+        <strong>Backup Branch Protection (RAIOS Fiber):</strong>
+        If this machine goes offline, RAIOS Fiber safely transfers your vault (SHA-256 verified) to your backup branch (e.g., Windows &harr; Mac) with zero lost balances.
+      </div>
+      <span class="mono" id="pod-meta">PostgreSQL + Redis + S3</span>
+    </div>
+
+    <div class="section-title">
+      <h2>Your Accounts</h2>
+      <span class="mono" id="acct-count">0 accounts</span>
+    </div>
+    <div id="accounts-grid" class="acct-grid">
+      <div class="empty">Loading accounts...</div>
+    </div>
+
+    <div class="grid-2">
+      <section class="card">
+        <h3>Transfer Money</h3>
+        <div class="form-row">
+          <label class="field">
+            From Account
+            <select id="tx-from"></select>
+          </label>
+          <label class="field">
+            To Account
+            <select id="tx-to"></select>
+          </label>
+          <label class="field">
+            Amount (USD)
+            <input id="tx-amount" type="number" min="1" step="0.01" value="250" placeholder="250.00" />
+          </label>
+          <button class="primary" onclick="doTransfer(this)">Transfer Now</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>Open New Account</h3>
+        <div class="form-row">
+          <label class="field">
+            Account Name / Owner
+            <input id="new-owner" placeholder="e.g. Travel Fund, Everyday Checking" />
+          </label>
+          <label class="field">
+            Opening Deposit (USD)
+            <input id="new-balance" type="number" min="0" step="0.01" value="1000" placeholder="1000.00" />
+          </label>
+          <button class="emerald" onclick="openAccount(this)">+ Open Account</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="section-title" style="margin-top:0;">
+        <h2>Recent Transactions</h2>
+        <span class="mono" id="tx-count">0 records</span>
+      </div>
+      <div class="table-wrap" id="tx-list">
+        <div class="empty">Loading transactions...</div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Powered by <strong>RAIOS</strong> — Your Personal Distributed Cloud &bull; PostgreSQL (Vault) &bull; Redis (Transfer Queue) &bull; Silo S3 (Statements)
+  </footer>
+
+  <div id="toast"></div>
+
+  <script>
+    const fmtMoney = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(n || 0));
+
+    function toast(msg, kind = 'ok') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = kind;
+      el.style.display = 'block';
+      clearTimeout(window._t);
+      window._t = setTimeout(() => { el.style.display = 'none'; }, 4200);
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+      return data;
+    }
+
+    async function loadAll() {
+      try {
+        const [meta, accounts, txs] = await Promise.all([
+          api('/meta'),
+          api('/accounts'),
+          api('/transactions'),
+        ]);
+
+        document.getElementById('branch-label').textContent = `Active Branch: ${meta.region} (${meta.arch})`;
+        document.getElementById('pod-meta').textContent = `Pod: ${meta.pod} • PostgreSQL + Redis + S3`;
+
+        const total = accounts.reduce((sum, a) => sum + Number(a.balance || 0), 0);
+        document.getElementById('total-balance').textContent = fmtMoney(total);
+        document.getElementById('acct-count').textContent = `${accounts.length} account${accounts.length === 1 ? '' : 's'}`;
+        document.getElementById('starter-wrap').style.display = accounts.length === 0 ? 'block' : 'none';
+
+        const grid = document.getElementById('accounts-grid');
+        if (!accounts.length) {
+          grid.innerHTML = '<div class="card"><div class="empty">No accounts yet. Click <strong>+ Create Demo Accounts</strong> above or open a new account below!</div></div>';
+        } else {
+          grid.innerHTML = accounts.map(a => `
+            <div class="acct-card">
+              <div class="acct-top">
+                <div>
+                  <div class="acct-owner">${escapeHtml(a.owner)}</div>
+                  <div class="acct-num">Account #RAIOS-${String(a.id).padStart(4, '0')}</div>
+                </div>
+                <span class="badge deposit">Active</span>
+              </div>
+              <div class="acct-bal">${fmtMoney(a.balance)}</div>
+              <div class="acct-actions">
+                <button class="mini emerald" onclick="quickDeposit(${a.id}, 100, this)">+ $100 Deposit</button>
+                <button class="mini" onclick="saveStatement(${a.id}, this)">Save Statement (S3)</button>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        const fromSel = document.getElementById('tx-from');
+        const toSel = document.getElementById('tx-to');
+        const prevFrom = fromSel.value;
+        const prevTo = toSel.value;
+        const optsHtml = accounts.map(a => `<option value="${a.id}">${escapeHtml(a.owner)} (${fmtMoney(a.balance)})</option>`).join('');
+        fromSel.innerHTML = optsHtml || '<option value="">No accounts</option>';
+        toSel.innerHTML = optsHtml || '<option value="">No accounts</option>';
+        if (accounts.length >= 2) {
+          fromSel.value = accounts.some(a => String(a.id) === prevFrom) ? prevFrom : String(accounts[0].id);
+          toSel.value = accounts.some(a => String(a.id) === prevTo) ? prevTo : String(accounts[1].id);
+        }
+
+        document.getElementById('tx-count').textContent = `${txs.length} recent`;
+        const txEl = document.getElementById('tx-list');
+        if (!txs.length) {
+          txEl.innerHTML = '<div class="empty">No transactions yet. Make a deposit or transfer above to watch PostgreSQL + Redis in action.</div>';
+        } else {
+          txEl.innerHTML = `
+            <table>
+              <thead><tr><th>Type</th><th>Details</th><th>Amount</th><th>Time (UTC)</th></tr></thead>
+              <tbody>
+                ${txs.map(t => {
+                  const isTransfer = t.kind === 'transfer';
+                  const detail = isTransfer
+                    ? `${escapeHtml(t.from_owner || ('#' + t.from_account_id))} &rarr; ${escapeHtml(t.to_owner || ('#' + t.to_account_id))}`
+                    : `Deposit into ${escapeHtml(t.to_owner || ('#' + t.to_account_id))}`;
+                  const when = String(t.created_at || '').replace('T', ' ').slice(0, 19);
+                  return `<tr>
+                    <td><span class="badge ${isTransfer ? 'transfer' : 'deposit'}">${isTransfer ? 'Transfer' : 'Deposit'}</span></td>
+                    <td>${detail}</td>
+                    <td><strong>${fmtMoney(t.amount)}</strong></td>
+                    <td class="mono">${when}</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          `;
+        }
+      } catch (err) {
+        toast(`Could not load bank data: ${err.message}`, 'err');
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    async function seedStarterAccounts(btn) {
+      btn.disabled = true;
+      try {
+        await api('/accounts', { method: 'POST', body: JSON.stringify({ owner: 'Everyday Checking', initial_balance: 2500 }) });
+        await api('/accounts', { method: 'POST', body: JSON.stringify({ owner: 'Family Savings', initial_balance: 10000 }) });
+        toast('Created Everyday Checking ($2,500) & Family Savings ($10,000)!', 'ok');
+        await loadAll();
+      } catch (err) {
+        toast(err.message, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function openAccount(btn) {
+      const owner = document.getElementById('new-owner').value.trim();
+      const initial_balance = parseFloat(document.getElementById('new-balance').value || '0');
+      if (!owner) { toast('Please enter an account name.', 'err'); return; }
+      btn.disabled = true;
+      try {
+        await api('/accounts', { method: 'POST', body: JSON.stringify({ owner, initial_balance }) });
+        document.getElementById('new-owner').value = '';
+        toast(`Opened '${owner}' with ${fmtMoney(initial_balance)}`, 'ok');
+        await loadAll();
+      } catch (err) {
+        toast(err.message, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function quickDeposit(accountId, amount, btn) {
+      btn.disabled = true;
+      try {
+        await api(`/accounts/${accountId}/deposit`, { method: 'POST', body: JSON.stringify({ amount }) });
+        toast(`Deposited ${fmtMoney(amount)} into Account #${accountId}`, 'ok');
+        await loadAll();
+      } catch (err) {
+        toast(err.message, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function doTransfer(btn) {
+      const from_account_id = parseInt(document.getElementById('tx-from').value, 10);
+      const to_account_id = parseInt(document.getElementById('tx-to').value, 10);
+      const amount = parseFloat(document.getElementById('tx-amount').value || '0');
+      if (!from_account_id || !to_account_id || !(amount > 0)) {
+        toast('Choose two different accounts and a positive amount.', 'err');
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const res = await api('/transfers', { method: 'POST', body: JSON.stringify({ from_account_id, to_account_id, amount }) });
+        toast(`Transferred ${fmtMoney(amount)} • Saved to PostgreSQL${res.queued ? ' • Queued in Redis' : ''}`, 'ok');
+        await loadAll();
+      } catch (err) {
+        toast(err.message, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function saveStatement(accountId, btn) {
+      btn.disabled = true;
+      try {
+        const res = await api(`/accounts/${accountId}/statements`, { method: 'POST' });
+        toast(`Statement archived to S3: s3://${res.bucket}/${res.key}`, 'ok');
+      } catch (err) {
+        toast(err.message, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
