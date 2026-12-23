@@ -416,6 +416,7 @@
       margin-bottom: 34px;
     }
     .shot-card {
+      position: relative;
       background: #ffffff;
       border: 1px solid var(--border);
       border-radius: 14px;
@@ -423,6 +424,25 @@
       box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
       transition: border-color 0.18s ease, transform 0.18s ease;
     }
+    .shot-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #ffffff;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25);
+    }
+    .shot-badge.primary { background: var(--cobalt); }
+    .shot-badge.backup { background: var(--emerald); }
     .shot-card:hover {
       border-color: var(--border-strong);
       transform: translateY(-2px);
@@ -751,10 +771,12 @@
 
         <div class="shot-grid" style="margin-bottom:0;">
           <figure class="shot-card" style="margin:0;">
+            <span class="shot-badge primary">&#9679; Primary &bull; Windows (ap-sg-1)</span>
             <img src="/screenshots/raios-bank-primary.jpg" alt="RAIOS Bank running on primary branch ap-sg-1 Windows amd64 with $13,500 balance" loading="lazy" />
             <figcaption class="shot-cap"><strong>1. Primary Branch (Windows):</strong> Real online banking demo running on <code>ap-sg-1 (amd64)</code> with <strong>$13,500.00</strong> saved in PostgreSQL.</figcaption>
           </figure>
           <figure class="shot-card" style="margin:0;">
+            <span class="shot-badge backup">&#9679; Backup &bull; MacBook (us-west-1)</span>
             <img src="/screenshots/raios-bank-backup.jpg" alt="RAIOS Bank seamlessly failed over to backup branch us-west-1 MacBook arm64 with exact same $13,500 balance" loading="lazy" />
             <figcaption class="shot-cap"><strong>2. Backup Branch (MacBook):</strong> Primary laptop goes offline &rarr; same URL seamlessly switches to <code>us-west-1 (arm64)</code> with every cent intact.</figcaption>
           </figure>
