@@ -731,10 +731,11 @@
           <div id="ingress-list" class="empty">Loading...</div>
           <div class="inline-form">
             <input id="ing-name" placeholder="Route / Service name (e.g. synthetic-bank)" />
-            <input id="ing-port" value="8000" style="max-width: 100px;" placeholder="Port" />
-            <select id="ing-vpc" style="max-width: 165px;" title="Target VPC / Namespace">
+            <input id="ing-port" value="8000" style="max-width: 95px;" placeholder="Port" />
+            <select id="ing-vpc" style="max-width: 155px;" title="Target VPC / Namespace">
               <option value="raios-workloads">raios-workloads</option>
             </select>
+            <input id="ing-peers" placeholder="Failover peers (optional, e.g. us-west-1)" style="max-width: 240px;" />
             <button class="primary" onclick="exposeRoute(this)">Expose Route</button>
           </div>
         </section>
@@ -2130,12 +2131,15 @@
       const name = document.getElementById('ing-name').value.trim();
       const port = parseInt(document.getElementById('ing-port').value.trim() || '8000', 10);
       const namespace = document.getElementById('ing-vpc').value || 'raios-workloads';
+      const rawPeers = (document.getElementById('ing-peers').value || '').trim();
+      const peers = rawPeers ? rawPeers.split(',').map(s => s.trim()).filter(Boolean) : null;
       if (!name) return;
       await withBusy(btn, async () => {
         try {
-          await api('/ingress/routes', { method: 'POST', body: JSON.stringify({ name, port, namespace }) });
+          await api('/ingress/routes', { method: 'POST', body: JSON.stringify({ name, port, namespace, peers }) });
           document.getElementById('ing-name').value = '';
-          notify(`Exposed '${name}' (${namespace}) -> http://${name}.localhost:8090`, 'ok');
+          document.getElementById('ing-peers').value = '';
+          notify(`Exposed '${name}' (${namespace}${peers ? ' + failover: ' + peers.join(',') : ''}) -> http://${name}.localhost:8090`, 'ok');
           refreshAll(true);
         } catch (err) { notify(`Error: ${err.message}`, 'err'); }
       });

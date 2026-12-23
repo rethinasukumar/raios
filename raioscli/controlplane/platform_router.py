@@ -287,6 +287,8 @@ class IngressRouteRequest(BaseModel):
     port: int = 8000
     service: str | None = None
     namespace: str | None = None
+    peers: list[str] | None = None
+    policy: str = "failover"
 
 
 class ZTrustCheckRequest(BaseModel):
@@ -1175,7 +1177,14 @@ def expose_ingress_route_api(req: IngressRouteRequest) -> OperationRecord:
         "ingress-route",
         req.name,
         "expose",
-        lambda: ingress_expose(req.name, service=req.service, port=req.port, namespace=req.namespace),
+        lambda: ingress_expose(
+            req.name,
+            service=req.service,
+            port=req.port,
+            namespace=req.namespace,
+            peers=req.peers,
+            policy=req.policy,
+        ),
     )
 
 
