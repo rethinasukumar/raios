@@ -25,6 +25,12 @@
 [![Watch Live Windows amd64 to MacBook arm64 Failover Demo](docs/demo-poster.jpg)](https://getraios.io/#live-demo)
 *Click above to watch the unedited live failover & multi-region scale video on [getraios.io/#live-demo](https://getraios.io/#live-demo).*
 
+### In Plain English: RAIOS Bank Moving Between Laptops (Zero Lost Cents)
+
+| 1. Primary Branch — Windows (`ap-sg-1 / amd64`) | 2. Backup Branch — MacBook (`us-west-1 / arm64`) |
+| :---: | :---: |
+| ![RAIOS Bank Primary Branch](docs/screenshots/raios-bank-primary.jpg) | ![RAIOS Bank Backup Branch](docs/screenshots/raios-bank-backup.jpg) |
+
 ---
 
 ## Live Console & Real Footprint (~464 MiB Total RAM)
