@@ -1291,15 +1291,16 @@
     function goDemoSlide(idx) {
       const track = document.getElementById('demo-carousel');
       if (!track) return;
-      const slide = track.children[idx];
-      if (slide) track.scrollTo({ left: slide.offsetLeft, behavior: 'smooth' });
+      const gap = parseFloat(getComputedStyle(track).columnGap || getComputedStyle(track).gap || '0') || 0;
+      track.scrollTo({ left: idx * (track.clientWidth + gap), behavior: 'smooth' });
       document.querySelectorAll('.carousel-pill').forEach((b, i) => b.classList.toggle('active', i === idx));
     }
 
     function syncDemoDots() {
       const track = document.getElementById('demo-carousel');
       if (!track || !track.clientWidth) return;
-      const idx = Math.round(track.scrollLeft / track.clientWidth);
+      const gap = parseFloat(getComputedStyle(track).columnGap || getComputedStyle(track).gap || '0') || 0;
+      const idx = Math.max(0, Math.min(2, Math.round(track.scrollLeft / (track.clientWidth + gap))));
       document.querySelectorAll('.carousel-pill').forEach((b, i) => b.classList.toggle('active', i === idx));
     }
 
