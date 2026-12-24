@@ -839,18 +839,24 @@
           <!-- Slide 2: Plant DNA Detective -->
           <div class="carousel-slide">
             <figure class="shot-card" style="margin:0 auto;max-width:780px;">
-              <span class="shot-badge backup">&#9679; Cube 2 &bull; RAIOS Life Sciences (plant-dna.localhost:8090)</span>
+              <span class="shot-badge backup">&#9679; Cube 2 &bull; RAIOS Life Sciences</span>
               <img src="/screenshots/plant-dna.jpg" alt="RAIOS Plant DNA Detective comparing Sunflower and Rice sequences with 91.67% similarity" loading="lazy" />
-              <figcaption class="shot-cap"><strong>Plant DNA Detective:</strong> Compares synthetic educational plant sequences (<code>A/T/C/G</code>), highlights exact base differences, verifies reproducibility via SHA-256, and archives reports to Silo S3.</figcaption>
+              <figcaption class="shot-cap">
+                <strong>Plant DNA Detective:</strong> Compare sunflower and rice DNA letters, spot all 5 exact differences in seconds, and save the report safely on your laptop.
+                <div style="font-size:0.76rem;margin-top:4px;opacity:0.8;">Under the hood: <code>plant-dna.localhost:8090</code> &bull; FastAPI &bull; SHA-256 verified &bull; Silo S3</div>
+              </figcaption>
             </figure>
           </div>
 
           <!-- Slide 3: Moon Photo Explorer -->
           <div class="carousel-slide">
             <figure class="shot-card" style="margin:0 auto;max-width:780px;">
-              <span class="shot-badge primary">&#9679; Cube 3 &bull; RAIOS Space Lab (space-lab.localhost:8090)</span>
+              <span class="shot-badge primary">&#9679; Cube 3 &bull; RAIOS Space Lab</span>
               <img src="/screenshots/space-lab.jpg" alt="RAIOS Space Lab Moon Photo Explorer with interactive Before and After slider" loading="lazy" />
-              <figcaption class="shot-cap"><strong>Moon Photo Explorer:</strong> Deterministic local contrast, sharpness, 3&times;3 denoise, and zoom with a live Before/After slider, measured brightness/sharpness stats, and Silo S3 archival.</figcaption>
+              <figcaption class="shot-cap">
+                <strong>Moon Photo Explorer:</strong> Upload a Moon photo and make craters clearer right on your own laptop &mdash; no external cloud upload or subscription.
+                <div style="font-size:0.76rem;margin-top:4px;opacity:0.8;">Under the hood: <code>space-lab.localhost:8090</code> &bull; Local Pillow pipeline &bull; Before/After slider &bull; Silo S3</div>
+              </figcaption>
             </figure>
           </div>
         </div>
@@ -860,17 +866,17 @@
           <article class="card">
             <span class="card-tag">Cube 1 &bull; Finance &amp; Failover</span>
             <h3>RAIOS Bank</h3>
-            <p>Online banking UI backed by persistent PostgreSQL, Redis, and Silo S3 &mdash; demonstrates cross-laptop Fiber failover with zero lost balances. Deploy with <code>raios app deploy synthetic-bank</code>.</p>
+            <p>Online banking demo that keeps your accounts live across two laptops with zero lost balances. Deploy with <code>raios app deploy synthetic-bank</code>.</p>
           </article>
           <article class="card">
             <span class="card-tag green">Cube 2 &bull; Life Sciences</span>
             <h3>Plant DNA Detective</h3>
-            <p>Compare synthetic educational plant DNA sequences (<code>A/T/C/G</code>), highlight exact letter differences, verify with SHA-256, and archive reports to S3. Deploy with <code>raios app deploy plant-dna</code>.</p>
+            <p>Compare sunflower and rice DNA letters, spot exact differences in seconds, and save reports locally. Deploy with <code>raios app deploy plant-dna</code>.</p>
           </article>
           <article class="card">
             <span class="card-tag">Cube 3 &bull; Space Lab</span>
             <h3>Moon Photo Explorer</h3>
-            <p>Upload any Moon photo (or try the built-in lunar sample) for transparent local contrast, sharpening, denoising, and zoom with a Before/After slider. Deploy with <code>raios app deploy space-lab</code>.</p>
+            <p>Upload any Moon photo and sharpen craters privately on your own laptop &mdash; no cloud upload needed. Deploy with <code>raios app deploy space-lab</code>.</p>
           </article>
         </div>
       </div>
