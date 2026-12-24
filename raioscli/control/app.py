@@ -4,6 +4,13 @@ import typer
 import yaml
 
 from raioscli.control.region import get_kube_target
+from raioscli.control.showcase_bundles import (
+    PLANT_DNA_NAME,
+    SHOWCASE_SPECS,
+    SPACE_LAB_NAME,
+    delete_showcase_bundle,
+    deploy_showcase_bundle,
+)
 from raioscli.control.synthetic_bank import (
     BUNDLE_APP_NAME as SYNTHETIC_BANK_NAME,
     delete_synthetic_bank,
@@ -33,6 +40,14 @@ APP_CATALOG: dict[str, dict[str, str]] = {
     SYNTHETIC_BANK_NAME: {
         "bundle": "synthetic-bank",
         "deployment": SYNTHETIC_BANK_NAME,
+    },
+    PLANT_DNA_NAME: {
+        "bundle": PLANT_DNA_NAME,
+        "deployment": PLANT_DNA_NAME,
+    },
+    SPACE_LAB_NAME: {
+        "bundle": SPACE_LAB_NAME,
+        "deployment": SPACE_LAB_NAME,
     },
 }
 
@@ -206,6 +221,12 @@ def app_deploy(
 
     if name == SYNTHETIC_BANK_NAME:
         deploy_synthetic_bank(wait=wait, timeout=timeout)
+        return
+
+    if name in SHOWCASE_SPECS:
+        _, default_ns = get_kube_target()
+        target_ns = _resolve_target_namespace(default_ns, namespace)
+        deploy_showcase_bundle(name, namespace=target_ns, wait=wait, timeout=timeout)
         return
 
     entry = APP_CATALOG.get(name)
@@ -385,6 +406,12 @@ def app_scale(name: str, replicas: int) -> None:
 def app_delete(name: str, *, namespace: Optional[str] = None) -> None:
     if name == SYNTHETIC_BANK_NAME:
         delete_synthetic_bank()
+        return
+
+    if name in SHOWCASE_SPECS:
+        _, default_ns = get_kube_target()
+        target_ns = _resolve_target_namespace(default_ns, namespace)
+        delete_showcase_bundle(name, namespace=target_ns)
         return
 
     resolved = _resolve_catalog_entry(name)

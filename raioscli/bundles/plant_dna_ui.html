@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAIOS Life Sciences — Plant DNA Detective</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --panel: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --cobalt: #0b43b8;
+      --cobalt-dark: #08338f;
+      --cobalt-soft: rgba(11, 67, 184, 0.08);
+      --emerald: #059669;
+      --emerald-dark: #047857;
+      --emerald-soft: #ecfdf5;
+      --diff-bg: #fef2f2;
+      --diff-fg: #b91c1c;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.55; }
+    .container { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+    header { background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
+    .nav { display: flex; justify-content: space-between; align-items: center; min-height: 64px; gap: 12px; flex-wrap: wrap; padding: 8px 0; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; }
+    .brand-title { font-weight: 800; font-size: 1.15rem; color: var(--cobalt); line-height: 1.1; }
+    .brand-sub { font-size: 0.75rem; color: var(--muted); }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: var(--emerald-soft); color: var(--emerald-dark); font-size: 0.78rem; font-weight: 700; }
+    main { padding: 24px 0 56px; }
+    .hero { background: linear-gradient(135deg, #059669 0%, #0b43b8 100%); color: #fff; border-radius: 16px; padding: 24px 26px; margin-bottom: 20px; }
+    .hero h1 { margin: 0 0 6px; font-size: clamp(1.5rem, 3vw, 2rem); }
+    .hero p { margin: 0; opacity: 0.92; font-size: 0.94rem; max-width: 680px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; margin-bottom: 18px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03); }
+    .card h2 { margin: 0 0 12px; font-size: 0.98rem; }
+    select, textarea, input { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 11px; font-size: 0.88rem; font-family: inherit; background: #fff; color: var(--text); }
+    textarea { font-family: var(--mono); font-size: 0.82rem; min-height: 82px; margin-top: 8px; resize: vertical; }
+    button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px; border-radius: 9px; font-size: 0.9rem; font-weight: 700; border: none; cursor: pointer; background: var(--emerald); color: #fff; }
+    button:hover { background: var(--emerald-dark); }
+    button.secondary { background: var(--cobalt); }
+    button.secondary:hover { background: var(--cobalt-dark); }
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .kpi-k { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; }
+    .kpi-v { font-size: 1.45rem; font-weight: 800; color: var(--cobalt); margin-top: 2px; }
+    .align-wrap { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; font-family: var(--mono); }
+    .base-col { display: flex; flex-direction: column; align-items: center; padding: 5px 6px; border-radius: 7px; min-width: 28px; font-size: 0.82rem; font-weight: 700; }
+    .base-col.match { background: var(--emerald-soft); color: var(--emerald-dark); }
+    .base-col.diff { background: var(--diff-bg); color: var(--diff-fg); border: 1px solid #fca5a5; }
+    .base-pos { font-size: 0.64rem; opacity: 0.65; margin-bottom: 2px; }
+    .mono { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); word-break: break-all; }
+    .note { margin-top: 12px; font-size: 0.82rem; color: var(--muted); }
+    #err-box { display: none; padding: 10px 14px; border-radius: 8px; background: var(--diff-bg); color: var(--diff-fg); margin-bottom: 14px; font-size: 0.86rem; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <svg viewBox="0 0 64 64" width="34" height="34" fill="none">
+          <path d="M19 46h24c6.6 0 11.5-4.7 11.5-10.8 0-5.4-3.9-9.8-9.2-10.6C43.7 17.5 37.8 12.5 30.8 12.5c-7.5 0-13.7 5.5-14.7 12.8C11.5 26.4 8 30.6 8 35.8 8 41.5 12.8 46 19 46z" stroke="#0B43B8" stroke-width="4" stroke-linejoin="round" fill="#F8FAFC"/>
+          <polygon points="31,20 37,23.5 31,27 25,23.5" fill="#059669"/><polygon points="25,23.5 31,27 31,32.5 25,29" fill="#0B43B8"/><polygon points="37,23.5 31,27 31,32.5 37,29" fill="#1D4ED8"/>
+          <polygon points="23.5,31 29.5,34.5 23.5,38 17.5,34.5" fill="#059669"/><polygon points="17.5,34.5 23.5,38 23.5,43 17.5,39.5" fill="#0B43B8"/><polygon points="29.5,34.5 23.5,38 23.5,43 29.5,39.5" fill="#1D4ED8"/>
+          <polygon points="38.5,31 44.5,34.5 38.5,38 32.5,34.5" fill="#059669"/><polygon points="32.5,34.5 38.5,38 38.5,43 32.5,39.5" fill="#0B43B8"/><polygon points="44.5,34.5 38.5,38 38.5,43 44.5,39.5" fill="#1D4ED8"/>
+          <path d="M16 49.5C30 50.5 47 42.5 54 27.5c1.5-3.2 1.2-6.5-1.5-8.5" stroke="#059669" stroke-width="3.2" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <div class="brand-title">RAIOS Life Sciences</div>
+          <div class="brand-sub">Plant DNA Detective &bull; Cube 2 Showcase</div>
+        </div>
+      </div>
+      <span class="pill" id="meta-pill">Loading region...</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>Plant DNA Detective</h1>
+      <p>Every living plant carries DNA written in four letters (A, T, C, G). Pick two plants below to compare a short synthetic sequence, highlight exact letter differences, and verify the result with a SHA-256 checksum.</p>
+    </section>
+
+    <div id="err-box"></div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Plant A</h2>
+        <select id="sel-a" onchange="applySample('a')"></select>
+        <textarea id="seq-a" spellcheck="false"></textarea>
+      </div>
+      <div class="card">
+        <h2>Plant B</h2>
+        <select id="sel-b" onchange="applySample('b')"></select>
+        <textarea id="seq-b" spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;">
+      <button onclick="runCompare(false)">Compare DNA</button>
+      <button class="secondary" onclick="runCompare(true)">Compare &amp; Archive Report (S3)</button>
+    </div>
+
+    <section class="card" id="result-card" style="display:none;">
+      <h2>Comparison Result</h2>
+      <div class="kpi-row">
+        <div class="kpi"><div class="kpi-k">Similarity</div><div class="kpi-v" id="r-sim">-</div></div>
+        <div class="kpi"><div class="kpi-k">Matching Letters</div><div class="kpi-v" id="r-match">-</div></div>
+        <div class="kpi"><div class="kpi-k">Differences</div><div class="kpi-v" style="color:#b91c1c;" id="r-diff">-</div></div>
+        <div class="kpi"><div class="kpi-k">GC Content (A / B)</div><div class="kpi-v" style="font-size:1.15rem;" id="r-gc">-</div></div>
+      </div>
+      <div id="align-grid" class="align-wrap"></div>
+      <div class="note">
+        <div><strong>Reproducibility SHA-256:</strong> <span class="mono" id="r-sha"></span></div>
+        <div id="r-s3" style="margin-top:4px;"></div>
+        <div style="margin-top:6px;"><em>Educational synthetic plant DNA comparison only — short-region similarity does not represent whole-genome relatedness or medical/ancestry inference.</em></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let samples = [];
+    async function init() {
+      const [meta, list] = await Promise.all([
+        fetch('/meta').then(r => r.json()),
+        fetch('/samples').then(r => r.json()),
+      ]);
+      document.getElementById('meta-pill').textContent = `Region: ${meta.region} (${meta.arch})`;
+      samples = list;
+      ['sel-a', 'sel-b'].forEach((id, idx) => {
+        const el = document.getElementById(id);
+        el.innerHTML = samples.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+        if (samples[idx]) el.value = samples[idx].id;
+      });
+      applySample('a');
+      applySample('b');
+      runCompare(false);
+    }
+
+    function applySample(side) {
+      const id = document.getElementById(`sel-${side}`).value;
+      const found = samples.find(s => s.id === id);
+      if (found) document.getElementById(`seq-${side}`).value = found.sequence;
+    }
+
+    async function runCompare(archiveS3) {
+      const err = document.getElementById('err-box');
+      err.style.display = 'none';
+      const selA = document.getElementById('sel-a');
+      const selB = document.getElementById('sel-b');
+      const payload = {
+        label_a: selA.options[selA.selectedIndex]?.text || 'Plant A',
+        label_b: selB.options[selB.selectedIndex]?.text || 'Plant B',
+        seq_a: document.getElementById('seq-a').value,
+        seq_b: document.getElementById('seq-b').value,
+        archive_s3: archiveS3,
+      };
+      const res = await fetch('/compare', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        err.textContent = data.detail || 'Comparison failed';
+        err.style.display = 'block';
+        return;
+      }
+      document.getElementById('result-card').style.display = 'block';
+      document.getElementById('r-sim').textContent = `${data.similarity_pct}%`;
+      document.getElementById('r-match').textContent = `${data.matching_positions} / ${data.compared_positions}`;
+      document.getElementById('r-diff').textContent = `${data.different_positions}`;
+      document.getElementById('r-gc').textContent = `${data.gc_content_a_pct}% / ${data.gc_content_b_pct}%`;
+      document.getElementById('r-sha').textContent = data.sha256;
+      document.getElementById('r-s3').innerHTML = data.s3_uri
+        ? `<strong>Archived to Silo S3:</strong> <span class="mono">${data.s3_uri}</span>`
+        : '';
+      document.getElementById('align-grid').innerHTML = (data.alignment || []).map(c =>
+        `<div class="base-col ${c.match ? 'match' : 'diff'}" title="Pos ${c.pos}: ${c.a} vs ${c.b}">
+          <span class="base-pos">${c.pos}</span><span>${c.a}</span><span>${c.b}</span>
+        </div>`
+      ).join('');
+    }
+
+    init();
+  </script>
+</body>
+</html>
