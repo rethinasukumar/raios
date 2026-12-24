@@ -437,6 +437,53 @@
     }
     .shot-badge.primary { background: var(--cobalt); }
     .shot-badge.backup { background: var(--emerald); }
+
+    /* SWIPEABLE 3-CUBE DEMO CAROUSEL */
+    .carousel-nav {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .carousel-pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .carousel-pill.active {
+      background: var(--cobalt);
+      border-color: var(--cobalt);
+      color: #ffffff;
+    }
+    .carousel-track {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      gap: 18px;
+      scrollbar-width: none;
+    }
+    .carousel-track::-webkit-scrollbar { display: none; }
+    .carousel-slide {
+      flex: 0 0 100%;
+      min-width: 100%;
+      scroll-snap-align: start;
+    }
+    .carousel-hint {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin: 10px 0 22px;
+    }
     .shot-card:hover {
       border-color: var(--border-strong);
       transform: translateY(-2px);
@@ -751,30 +798,63 @@
       </div>
     </section>
 
-    <!-- IN PLAIN ENGLISH (EVERYDAY ANALOGY + RAIOS BANK) -->
+    <!-- IN PLAIN ENGLISH (EVERYDAY ANALOGY + 3-CUBE SWIPEABLE SHOWCASE) -->
     <section id="plain-english" class="alt" style="padding:52px 0;">
       <div class="container">
-        <div class="sec-head" style="margin-bottom:28px;">
-          <div class="sec-kicker">In Plain English</div>
+        <div class="sec-head" style="margin-bottom:24px;">
+          <div class="sec-kicker">In Plain English &bull; One Private Cloud, Three Real Demos</div>
           <h2>A private miniature cloud inside your laptop &mdash; zero bill.</h2>
           <p>
             Amazon (AWS), Google Cloud, and Microsoft Azure charge monthly bills even just to learn or test ideas.
-            RAIOS runs real cloud services on your own laptop &mdash; and if you connect a second laptop, your apps and data safely move to the backup machine when the first one goes offline.
+            RAIOS runs real cloud services on your own laptop &mdash; and connects a second laptop as a live backup branch.
+          </p>
+          <p style="margin-top:10px;color:var(--text);font-weight:600;">
+            Stay online with RAIOS Bank. Discover life with Plant DNA Detective. Explore the Moon with RAIOS Space Lab. Different applications, one local cloud platform.
           </p>
         </div>
 
-        <div class="shot-grid" style="margin-bottom:24px;">
-          <figure class="shot-card" style="margin:0;">
-            <span class="shot-badge primary">&#9679; Primary &bull; Windows (ap-sg-1)</span>
-            <img src="/screenshots/raios-bank-primary.jpg" alt="RAIOS Bank running on primary branch ap-sg-1 Windows amd64 with $13,500 balance" loading="lazy" />
-            <figcaption class="shot-cap"><strong>1. Primary Branch (Windows):</strong> Real online banking demo running on <code>ap-sg-1 (amd64)</code> with <strong>$13,500.00</strong> saved in PostgreSQL.</figcaption>
-          </figure>
-          <figure class="shot-card" style="margin:0;">
-            <span class="shot-badge backup">&#9679; Backup &bull; MacBook (us-west-1)</span>
-            <img src="/screenshots/raios-bank-backup.jpg" alt="RAIOS Bank seamlessly failed over to backup branch us-west-1 MacBook arm64 with exact same $13,500 balance" loading="lazy" />
-            <figcaption class="shot-cap"><strong>2. Backup Branch (MacBook):</strong> Primary laptop goes offline &rarr; same URL seamlessly switches to <code>us-west-1 (arm64)</code> with every cent intact.</figcaption>
-          </figure>
+        <div class="carousel-nav" role="tablist" aria-label="3-Cube Demo Showcase">
+          <button class="carousel-pill active" onclick="goDemoSlide(0)">1. RAIOS Bank (Failover)</button>
+          <button class="carousel-pill" onclick="goDemoSlide(1)">2. Plant DNA Detective</button>
+          <button class="carousel-pill" onclick="goDemoSlide(2)">3. Moon Photo Explorer</button>
         </div>
+
+        <div id="demo-carousel" class="carousel-track" onscroll="syncDemoDots()">
+          <!-- Slide 1: RAIOS Bank Primary / Backup -->
+          <div class="carousel-slide">
+            <div class="shot-grid" style="margin-bottom:0;">
+              <figure class="shot-card" style="margin:0;">
+                <span class="shot-badge primary">&#9679; Primary &bull; Windows (ap-sg-1)</span>
+                <img src="/screenshots/raios-bank-primary.jpg" alt="RAIOS Bank running on primary branch ap-sg-1 Windows amd64 with $13,500 balance" loading="lazy" />
+                <figcaption class="shot-cap"><strong>1. Primary Branch (Windows):</strong> Real online banking demo running on <code>ap-sg-1 (amd64)</code> with <strong>$13,500.00</strong> saved in PostgreSQL.</figcaption>
+              </figure>
+              <figure class="shot-card" style="margin:0;">
+                <span class="shot-badge backup">&#9679; Backup &bull; MacBook (us-west-1)</span>
+                <img src="/screenshots/raios-bank-backup.jpg" alt="RAIOS Bank seamlessly failed over to backup branch us-west-1 MacBook arm64 with exact same $13,500 balance" loading="lazy" />
+                <figcaption class="shot-cap"><strong>2. Backup Branch (MacBook):</strong> Primary laptop goes offline &rarr; same URL seamlessly switches to <code>us-west-1 (arm64)</code> with every cent intact.</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <!-- Slide 2: Plant DNA Detective -->
+          <div class="carousel-slide">
+            <figure class="shot-card" style="margin:0 auto;max-width:780px;">
+              <span class="shot-badge backup">&#9679; Cube 2 &bull; RAIOS Life Sciences (plant-dna.localhost:8090)</span>
+              <img src="/screenshots/plant-dna.jpg" alt="RAIOS Plant DNA Detective comparing Sunflower and Rice sequences with 91.67% similarity" loading="lazy" />
+              <figcaption class="shot-cap"><strong>Plant DNA Detective:</strong> Compares synthetic educational plant sequences (<code>A/T/C/G</code>), highlights exact base differences, verifies reproducibility via SHA-256, and archives reports to Silo S3.</figcaption>
+            </figure>
+          </div>
+
+          <!-- Slide 3: Moon Photo Explorer -->
+          <div class="carousel-slide">
+            <figure class="shot-card" style="margin:0 auto;max-width:780px;">
+              <span class="shot-badge primary">&#9679; Cube 3 &bull; RAIOS Space Lab (space-lab.localhost:8090)</span>
+              <img src="/screenshots/space-lab.jpg" alt="RAIOS Space Lab Moon Photo Explorer with interactive Before and After slider" loading="lazy" />
+              <figcaption class="shot-cap"><strong>Moon Photo Explorer:</strong> Deterministic local contrast, sharpness, 3&times;3 denoise, and zoom with a live Before/After slider, measured brightness/sharpness stats, and Silo S3 archival.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="carousel-hint">&larr; Swipe or tap a demo tab above to explore all 3 Cubes &rarr;</div>
 
         <div class="grid-3">
           <article class="card">
@@ -1208,6 +1288,21 @@
   </footer>
 
   <script>
+    function goDemoSlide(idx) {
+      const track = document.getElementById('demo-carousel');
+      if (!track) return;
+      const slide = track.children[idx];
+      if (slide) track.scrollTo({ left: slide.offsetLeft, behavior: 'smooth' });
+      document.querySelectorAll('.carousel-pill').forEach((b, i) => b.classList.toggle('active', i === idx));
+    }
+
+    function syncDemoDots() {
+      const track = document.getElementById('demo-carousel');
+      if (!track || !track.clientWidth) return;
+      const idx = Math.round(track.scrollLeft / track.clientWidth);
+      document.querySelectorAll('.carousel-pill').forEach((b, i) => b.classList.toggle('active', i === idx));
+    }
+
     function showTab(id, btn) {
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
