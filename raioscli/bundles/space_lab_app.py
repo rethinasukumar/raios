@@ -119,16 +119,14 @@ def enhance_moon_image(
         proc = proc.filter(ImageFilter.MedianFilter(size=3))
         steps.append("median-denoise(3x3)")
 
-    proc = ImageOps.autocontrast(proc, cutoff=1)
-    steps.append("autocontrast(1%)")
-
     contrast = max(0.5, min(float(contrast), 3.0))
     proc = ImageEnhance.Contrast(proc).enhance(contrast)
     steps.append(f"contrast({contrast:.2f}x)")
 
     sharpness = max(0.5, min(float(sharpness), 3.5))
+    proc = proc.filter(ImageFilter.UnsharpMask(radius=1.6, percent=int(sharpness * 75), threshold=2))
     proc = ImageEnhance.Sharpness(proc).enhance(sharpness)
-    steps.append(f"sharpness({sharpness:.2f}x)")
+    steps.append(f"unsharp+sharpness({sharpness:.2f}x)")
 
     out_buf = io.BytesIO()
     proc.save(out_buf, format="PNG")
