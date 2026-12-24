@@ -56,6 +56,13 @@
     .mono { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); word-break: break-all; }
     .note { margin-top: 12px; font-size: 0.82rem; color: var(--muted); }
     #err-box { display: none; padding: 10px 14px; border-radius: 8px; background: var(--diff-bg); color: var(--diff-fg); margin-bottom: 14px; font-size: 0.86rem; font-weight: 600; }
+    .plant-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .plant-pic { width: 52px; height: 52px; border-radius: 12px; background: var(--emerald-soft); border: 1px solid rgba(5, 150, 105, 0.22); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .plant-meta { min-width: 0; }
+    .plant-meta h2 { margin: 0; font-size: 0.98rem; }
+    .plant-meta .plant-sub { font-size: 0.76rem; color: var(--muted); }
+    #toast { position: fixed; bottom: 20px; right: 20px; max-width: 420px; background: #ffffff; border: 1px solid var(--emerald); color: var(--emerald-dark); padding: 12px 16px; border-radius: 10px; font-size: 0.85rem; font-weight: 600; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16); display: none; z-index: 50; }
+    #toast.err { border-color: var(--diff-fg); color: var(--diff-fg); }
   </style>
 </head>
 <body>
@@ -88,12 +95,24 @@
 
     <div class="grid-2">
       <div class="card">
-        <h2>Plant A</h2>
+        <div class="plant-head">
+          <div class="plant-pic" id="pic-a"></div>
+          <div class="plant-meta">
+            <h2>Plant A</h2>
+            <div class="plant-sub" id="sub-a">Synthetic Educational Sample</div>
+          </div>
+        </div>
         <select id="sel-a" onchange="applySample('a')"></select>
         <textarea id="seq-a" spellcheck="false"></textarea>
       </div>
       <div class="card">
-        <h2>Plant B</h2>
+        <div class="plant-head">
+          <div class="plant-pic" id="pic-b"></div>
+          <div class="plant-meta">
+            <h2>Plant B</h2>
+            <div class="plant-sub" id="sub-b">Synthetic Educational Sample</div>
+          </div>
+        </div>
         <select id="sel-b" onchange="applySample('b')"></select>
         <textarea id="seq-b" spellcheck="false"></textarea>
       </div>
@@ -121,7 +140,25 @@
     </section>
   </main>
 
+  <div id="toast"></div>
+
   <script>
+    const PLANT_SVGS = {
+      arabidopsis: `<svg viewBox="0 0 48 48" width="38" height="38" fill="none"><path d="M24 42V22" stroke="#059669" stroke-width="3" stroke-linecap="round"/><path d="M24 34c-8 0-12-4-12-8 6 0 10 2 12 8zm0-4c8 0 12-4 12-8-6 0-10 2-12 8z" fill="#10B981"/><circle cx="24" cy="14" r="3.5" fill="#F59E0B"/><circle cx="24" cy="8.5" r="3" fill="#FFFFFF" stroke="#0B43B8" stroke-width="1.5"/><circle cx="29.5" cy="14" r="3" fill="#FFFFFF" stroke="#0B43B8" stroke-width="1.5"/><circle cx="18.5" cy="14" r="3" fill="#FFFFFF" stroke="#0B43B8" stroke-width="1.5"/><circle cx="24" cy="19.5" r="3" fill="#FFFFFF" stroke="#0B43B8" stroke-width="1.5"/></svg>`,
+      rice: `<svg viewBox="0 0 48 48" width="38" height="38" fill="none"><path d="M22 42c0-14 4-24 12-32" stroke="#059669" stroke-width="3" stroke-linecap="round"/><ellipse cx="26" cy="24" rx="3" ry="5.5" transform="rotate(-25 26 24)" fill="#F59E0B"/><ellipse cx="31" cy="19" rx="3" ry="5.5" transform="rotate(-20 31 19)" fill="#D97706"/><ellipse cx="35" cy="14" rx="2.6" ry="5" transform="rotate(-15 35 14)" fill="#F59E0B"/><ellipse cx="19" cy="29" rx="2.8" ry="5.5" transform="rotate(28 19 29)" fill="#10B981"/><ellipse cx="29" cy="31" rx="2.8" ry="5.5" transform="rotate(-35 29 31)" fill="#10B981"/></svg>`,
+      sunflower: `<svg viewBox="0 0 48 48" width="38" height="38" fill="none"><path d="M24 43V26" stroke="#059669" stroke-width="3.2" stroke-linecap="round"/><path d="M24 36c-7 0-11-3-11-7 5 0 9 2 11 7z" fill="#10B981"/><g fill="#F59E0B"><ellipse cx="24" cy="8" rx="3" ry="5.5"/><ellipse cx="24" cy="28" rx="3" ry="5.5"/><ellipse cx="14" cy="18" rx="5.5" ry="3"/><ellipse cx="34" cy="18" rx="5.5" ry="3"/><ellipse cx="17" cy="11" rx="3" ry="5" transform="rotate(-45 17 11)"/><ellipse cx="31" cy="25" rx="3" ry="5" transform="rotate(-45 31 25)"/><ellipse cx="31" cy="11" rx="3" ry="5" transform="rotate(45 31 11)"/><ellipse cx="17" cy="25" rx="3" ry="5" transform="rotate(45 17 25)"/></g><circle cx="24" cy="18" r="6.5" fill="#78350F"/></svg>`,
+      maize: `<svg viewBox="0 0 48 48" width="38" height="38" fill="none"><rect x="17" y="9" width="14" height="24" rx="7" fill="#F59E0B"/><path d="M18 16h12M18 22h12M18 28h12M24 10v22" stroke="#D97706" stroke-width="1.3"/><path d="M16 20c-4 8-3 17 8 22-4-6-5-13-4-20z" fill="#059669"/><path d="M32 20c4 8 3 17-8 22 4-6 5-13 4-20z" fill="#10B981"/></svg>`,
+    };
+
+    function showToast(msg, isErr = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = isErr ? 'err' : '';
+      t.style.display = 'block';
+      clearTimeout(window._t);
+      window._t = setTimeout(() => { t.style.display = 'none'; }, 4500);
+    }
+
     let samples = [];
     async function init() {
       const [meta, list] = await Promise.all([
@@ -143,7 +180,11 @@
     function applySample(side) {
       const id = document.getElementById(`sel-${side}`).value;
       const found = samples.find(s => s.id === id);
-      if (found) document.getElementById(`seq-${side}`).value = found.sequence;
+      if (found) {
+        document.getElementById(`seq-${side}`).value = found.sequence;
+        document.getElementById(`pic-${side}`).innerHTML = PLANT_SVGS[id] || PLANT_SVGS.arabidopsis;
+        document.getElementById(`sub-${side}`).textContent = found.tag || 'Synthetic Educational Sample';
+      }
     }
 
     async function runCompare(archiveS3) {
@@ -178,6 +219,13 @@
       document.getElementById('r-s3').innerHTML = data.s3_uri
         ? `<strong>Archived to Silo S3:</strong> <span class="mono">${data.s3_uri}</span>`
         : '';
+      if (archiveS3) {
+        if (data.s3_uri) {
+          showToast(`✓ Report archived to Silo S3: ${data.s3_uri}`);
+        } else {
+          showToast('Comparison complete (Silo S3 bucket not configured yet).', true);
+        }
+      }
       document.getElementById('align-grid').innerHTML = (data.alignment || []).map(c =>
         `<div class="base-col ${c.match ? 'match' : 'diff'}" title="Pos ${c.pos}: ${c.a} vs ${c.b}">
           <span class="base-pos">${c.pos}</span><span>${c.a}</span><span>${c.b}</span>
