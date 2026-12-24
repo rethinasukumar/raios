@@ -954,6 +954,37 @@
       </div>
     </section>
 
+    <!-- FLAGSHIP: RAIOS LAKEHOUSE & MULTI-ENGINE SQL -->
+    <section id="lakehouse">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker green">RAIOS Lakehouse &amp; SQL &bull; Live in v0.5.0</div>
+          <h2>Query Your Cloud. Zero Idle RAM.</h2>
+          <p>Run analytical SQL directly over Silo S3 data with in-process <strong>DuckDB</strong> (<strong>0 MiB idle K8s RAM</strong>) &mdash; and spin up persistent <strong>PostgreSQL 16</strong> or <strong>MySQL / MariaDB 11.4</strong> on demand.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <span class="card-tag green">In-Process DuckDB</span>
+            <h3>Zero Idle RAM Lakehouse</h3>
+            <p>Query JSON, CSV, and Parquet files straight from Silo S3 via <code>raios lakehouse query</code> or the Web Console SQL Editor &mdash; AWS Athena, GCP BigQuery, and Azure Synapse equivalent without always-on Spark or Trino JVMs.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-tag">Multi-Engine SQL</span>
+            <h3>PostgreSQL 16 &amp; MySQL / MariaDB</h3>
+            <p>Provision persistent <code>postgres</code> or <code>--engine mysql</code> (<code>mariadb:11.4</code>) StatefulSets with PVCs, Secrets Manager sync, and on-demand <code>0 MiB</code> Performance Insights.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-tag green">3-Cube Data Loop</span>
+            <h3>Ready-to-Query Real Data</h3>
+            <p>Archive RAIOS Bank statements or Plant DNA comparison reports to Silo S3 and immediately analyze them across runs with 1-click DuckDB presets in the CLI or Console.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- CONSOLE SCREENSHOTS & MEASURED FOOTPRINT -->
     <section id="console">
       <div class="container">
@@ -1190,6 +1221,7 @@
           <button class="tab-btn" onclick="showTab('tab-fiber', this)">2. Multi-Laptop Fiber</button>
           <button class="tab-btn" onclick="showTab('tab-aws', this)">AWS RDS Gateway</button>
           <button class="tab-btn" onclick="showTab('tab-docdb', this)">FerretDB &amp; Insights</button>
+          <button class="tab-btn" onclick="showTab('tab-lakehouse', this)">Lakehouse &amp; MySQL</button>
           <button class="tab-btn" onclick="showTab('tab-ztrust', this)">ZTrust &amp; Custom VPC</button>
         </div>
 
@@ -1230,6 +1262,16 @@
               <button class="copy-btn" onclick="copyCode('code-docdb', this)">Copy</button>
             </div>
             <div class="term-body" id="code-docdb"><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios docdb create catalog</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios docdb insights catalog</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios docdb connect catalog</span></div></div>
+          </div>
+        </div>
+
+        <div id="tab-lakehouse" class="tab-panel">
+          <div class="terminal">
+            <div class="term-bar">
+              <span>RAIOS Lakehouse (DuckDB over S3) &amp; MySQL / MariaDB 11.4</span>
+              <button class="copy-btn" onclick="copyCode('code-lakehouse', this)">Copy</button>
+            </div>
+            <div class="term-body" id="code-lakehouse"><div class="term-line"><span class="c-comment"># Discover JSON/CSV/Parquet datasets archived in Silo S3</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios lakehouse tables</span></div><div class="term-line"><span class="c-comment"># Query S3 reports directly with DuckDB (0 MiB idle K8s RAM)</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios lakehouse query "SELECT label_a, label_b, similarity_pct FROM read_json_auto('s3://statements/plant-dna/*.json') ORDER BY similarity_pct DESC;"</span></div><div class="term-line"><span class="c-comment"># Provision a persistent MySQL / MariaDB 11.4 database</span></div><div class="term-line"><span class="c-prompt">$</span> <span class="c-cmd">raios db create shop --engine mysql</span></div></div>
           </div>
         </div>
 
@@ -1280,7 +1322,7 @@
             <span class="card-tag green">v0.5.0 &bull; Live Now</span>
             <h3>RAIOS Lakehouse (DuckDB) &amp; MySQL</h3>
             <ul>
-              <li><strong>RAIOS Lakehouse:</strong> Zero-RAM in-process <strong>DuckDB</strong> querying JSON/CSV/Parquet directly on Silo S3 (CLI + Console SQL Editor)</li>
+              <li><strong>RAIOS Lakehouse:</strong> Zero idle RAM in-process <strong>DuckDB</strong> querying JSON/CSV/Parquet directly on Silo S3 (CLI + Console SQL Editor)</li>
               <li><strong>MySQL / MariaDB 11.4:</strong> <code>raios db create --engine mysql</code> + Performance Insights</li>
               <li><strong>3-Cube Showcase Apps:</strong> RAIOS Bank UI, Plant DNA Detective &amp; Moon Photo Explorer</li>
               <li>Maps natively to <strong>AWS Athena</strong>, <strong>GCP BigQuery</strong>, and <strong>Azure Synapse</strong></li>
