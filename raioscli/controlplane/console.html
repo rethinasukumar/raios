@@ -1926,7 +1926,7 @@
           : 'DuckDB not installed';
         const presets = data.presets || [];
         presetsEl.innerHTML = presets.map((p, idx) =>
-          `<button class="mini" onclick="applyLakehousePreset(${idx})">${p.label}</button>`
+          `<button class="mini" onclick="applyLakehousePreset(${idx})">${p.title || p.label}</button>`
         ).join('');
         window._lhPresets = presets;
 
