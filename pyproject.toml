@@ -55,4 +55,5 @@ raioscli = ["core/*.yaml", "controlplane/*.html", "bundles/*.html"]
 controlplane = []
 dev = [
     "pytest",
+    "pillow",
 ]
