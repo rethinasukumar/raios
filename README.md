@@ -25,11 +25,15 @@
 [![Watch Live Windows amd64 to MacBook arm64 Failover Demo](docs/demo-poster.jpg)](https://getraios.io/#live-demo)
 *Click above to watch the unedited live failover & multi-region scale video on [getraios.io/#live-demo](https://getraios.io/#live-demo).*
 
-### In Plain English: RAIOS Bank Moving Between Laptops (Zero Lost Cents)
+### In Plain English: One Private Cloud, Three Everyday Demos (3-Cube Catalog)
 
 | 1. Primary Branch — Windows (`ap-sg-1 / amd64`) | 2. Backup Branch — MacBook (`us-west-1 / arm64`) |
 | :---: | :---: |
 | ![RAIOS Bank Primary Branch](docs/screenshots/raios-bank-primary.jpg) | ![RAIOS Bank Backup Branch](docs/screenshots/raios-bank-backup.jpg) |
+
+* **Cube 1 — `raios app deploy synthetic-bank` (*RAIOS Bank*):** Online banking UI + PostgreSQL + Redis + S3 + cross-laptop Fiber failover (`http://synthetic-bank.localhost:8090/`).
+* **Cube 2 — `raios app deploy plant-dna` (*Plant DNA Detective*):** Deterministic synthetic plant FASTA sequence comparison (`A/T/C/G`), SHA-256 checksums, and S3 report archival (`http://plant-dna.localhost:8090/`).
+* **Cube 3 — `raios app deploy space-lab` (*Moon Photo Explorer*):** Local deterministic lunar image enhancement (contrast, sharpness, denoise, zoom) with Before/After slider & S3 archival (`http://space-lab.localhost:8090/`).
 
 ---
 

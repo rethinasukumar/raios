@@ -763,7 +763,7 @@
           </p>
         </div>
 
-        <div class="shot-grid" style="margin-bottom:0;">
+        <div class="shot-grid" style="margin-bottom:24px;">
           <figure class="shot-card" style="margin:0;">
             <span class="shot-badge primary">&#9679; Primary &bull; Windows (ap-sg-1)</span>
             <img src="/screenshots/raios-bank-primary.jpg" alt="RAIOS Bank running on primary branch ap-sg-1 Windows amd64 with $13,500 balance" loading="lazy" />
@@ -774,6 +774,24 @@
             <img src="/screenshots/raios-bank-backup.jpg" alt="RAIOS Bank seamlessly failed over to backup branch us-west-1 MacBook arm64 with exact same $13,500 balance" loading="lazy" />
             <figcaption class="shot-cap"><strong>2. Backup Branch (MacBook):</strong> Primary laptop goes offline &rarr; same URL seamlessly switches to <code>us-west-1 (arm64)</code> with every cent intact.</figcaption>
           </figure>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <span class="card-tag">Cube 1 &bull; Finance &amp; Failover</span>
+            <h3>RAIOS Bank</h3>
+            <p>Online banking UI backed by persistent PostgreSQL, Redis, and Silo S3 &mdash; demonstrates cross-laptop Fiber failover with zero lost balances. Deploy with <code>raios app deploy synthetic-bank</code>.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag green">Cube 2 &bull; Life Sciences</span>
+            <h3>Plant DNA Detective</h3>
+            <p>Compare synthetic educational plant DNA sequences (<code>A/T/C/G</code>), highlight exact letter differences, verify with SHA-256, and archive reports to S3. Deploy with <code>raios app deploy plant-dna</code>.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Cube 3 &bull; Space Lab</span>
+            <h3>Moon Photo Explorer</h3>
+            <p>Upload any Moon photo (or try the built-in lunar sample) for transparent local contrast, sharpening, denoising, and zoom with a Before/After slider. Deploy with <code>raios app deploy space-lab</code>.</p>
+          </article>
         </div>
       </div>
     </section>
