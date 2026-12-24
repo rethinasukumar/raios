@@ -1030,9 +1030,9 @@
             </thead>
             <tbody>
               <tr class="row-highlight">
-                <td><strong>RAIOS (<code>v0.4.1</code>)</strong></td>
+                <td><strong>RAIOS (<code>v0.5.0</code>)</strong></td>
                 <td>All-in-one personal distributed cloud on your own machines</td>
-                <td><strong>Yes</strong> (K8s PVCs: Postgres, FerretDB, Redis, MinIO, OCI Registry)</td>
+                <td><strong>Yes</strong> (K8s PVCs: Postgres, MySQL/MariaDB, FerretDB, Redis, MinIO, DuckDB Lakehouse, OCI Registry)</td>
                 <td><strong>Yes</strong> (Console, Custom VPCs, SGs, ZTrust 0–100, IAM, Insights)</td>
                 <td><strong>Yes</strong> (AWS/GCP/Azure + <code>amd64 &harr; arm64</code> Fiber failover)</td>
                 <td><strong>Apache 2.0</strong> (free persistence &amp; snapshots)</td>
@@ -1101,7 +1101,8 @@
               <tr><td>Autoscaling</td><td><code>raios autoscale</code> (K8s HPA)</td><td>EC2 / ECS Auto Scaling</td><td>Managed Instance Groups</td><td>VMSS / Autoscale</td></tr>
               <tr><td>Jobs &amp; Cron</td><td><code>raios job</code> (K8s Job / CronJob)</td><td>Batch / EventBridge</td><td>Cloud Run Jobs</td><td>Container Apps Jobs</td></tr>
               <tr><td>Serverless</td><td><code>raios function</code> (K8s Pods)</td><td>Lambda</td><td>Cloud Functions</td><td>Azure Functions</td></tr>
-              <tr><td>Relational SQL</td><td><code>raios db</code> (PostgreSQL 16 + Insights)</td><td>RDS + Performance Insights</td><td>Cloud SQL</td><td>Azure PostgreSQL</td></tr>
+              <tr><td>Relational SQL</td><td><code>raios db</code> (PostgreSQL 16 &amp; MySQL/MariaDB 11.4 + Insights)</td><td>RDS + Performance Insights</td><td>Cloud SQL</td><td>Azure PostgreSQL / MySQL</td></tr>
+              <tr><td>Lakehouse / Analytics</td><td><code>raios lakehouse</code> (In-process DuckDB over Silo S3, <code>0 MiB</code> K8s)</td><td>Athena</td><td>BigQuery</td><td>Synapse Analytics</td></tr>
               <tr><td>Document NoSQL</td><td><code>raios docdb</code> (FerretDB v2 + Insights)</td><td>DocumentDB / DynamoDB</td><td>Firestore (MongoDB)</td><td>Cosmos DB (MongoDB)</td></tr>
               <tr><td>Queues</td><td><code>raios queue</code> (Redis 7) + Floci</td><td>SQS / SNS</td><td>Pub/Sub</td><td>Service Bus</td></tr>
               <tr><td>Object Storage</td><td><code>raios storage</code> (Silo / MinIO S3)</td><td>S3</td><td>Cloud Storage</td><td>Blob Storage</td></tr>
@@ -1171,7 +1172,7 @@
         <div class="sec-head">
           <div class="sec-kicker green">Quick Start</div>
           <h2>Start on one laptop. Scale across your own machines.</h2>
-          <p>Requires Docker Desktop (Kubernetes enabled) and Python 3.10+. Every command below is verified against <code>v0.4.1</code>.</p>
+          <p>Requires Docker Desktop (Kubernetes enabled) and Python 3.10+. Every command below is verified against <code>v0.5.0</code>.</p>
         </div>
 
         <div class="tabs">
@@ -1254,8 +1255,8 @@
             </ul>
           </div>
 
-          <div class="rm-card live">
-            <span class="card-tag green">v0.4.1 &bull; Live Now</span>
+          <div class="rm-card">
+            <span class="card-tag">v0.4.1 &bull; Shipped</span>
             <h3>RAIOS Fiber, Registry, VPCs &amp; Insights</h3>
             <ul>
               <li><strong>RAIOS Fiber:</strong> Pair Windows (<code>amd64</code>) &amp; Mac (<code>arm64</code>) laptops for SHA-256 failover, multi-region scale &amp; Global Caddy failover</li>
@@ -1265,12 +1266,13 @@
             </ul>
           </div>
 
-          <div class="rm-card">
-            <span class="card-tag">v0.5.0 &bull; Next</span>
-            <h3>MySQL &amp; RAIOS Lakehouse (DuckDB)</h3>
+          <div class="rm-card live">
+            <span class="card-tag green">v0.5.0 &bull; Live Now</span>
+            <h3>RAIOS Lakehouse (DuckDB) &amp; MySQL</h3>
             <ul>
-              <li><strong>MySQL / MariaDB:</strong> <code>raios db create --engine mysql</code> + AWS RDS Gateway</li>
-              <li><strong>RAIOS Lakehouse:</strong> Zero-RAM in-process <strong>DuckDB</strong> querying Parquet/CSV/JSON on Silo S3</li>
+              <li><strong>RAIOS Lakehouse:</strong> Zero-RAM in-process <strong>DuckDB</strong> querying JSON/CSV/Parquet directly on Silo S3 (CLI + Console SQL Editor)</li>
+              <li><strong>MySQL / MariaDB 11.4:</strong> <code>raios db create --engine mysql</code> + Performance Insights</li>
+              <li><strong>3-Cube Showcase Apps:</strong> RAIOS Bank UI, Plant DNA Detective &amp; Moon Photo Explorer</li>
               <li>Maps natively to <strong>AWS Athena</strong>, <strong>GCP BigQuery</strong>, and <strong>Azure Synapse</strong></li>
             </ul>
           </div>

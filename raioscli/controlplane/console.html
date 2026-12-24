@@ -440,10 +440,13 @@
         <div class="nav-label" onclick="toggleGroup(this)"><span>Data &amp; Storage</span><span class="nav-caret">▾</span></div>
         <div class="nav-group-items">
           <button class="nav-item" data-view="databases" onclick="switchView('databases')">
-            <span>PostgreSQL DBs</span><span id="cnt-dbs" class="nav-count">0</span>
+            <span>SQL DBs (PG / MySQL)</span><span id="cnt-dbs" class="nav-count">0</span>
           </button>
           <button class="nav-item" data-view="docdbs" onclick="switchView('docdbs')">
             <span>Document DBs (FerretDB)</span><span id="cnt-docdbs" class="nav-count">0</span>
+          </button>
+          <button class="nav-item" data-view="lakehouse" onclick="switchView('lakehouse')">
+            <span>Lakehouse (DuckDB)</span><span class="badge ready" style="font-size:0.68rem;">0 MiB</span>
           </button>
           <button class="nav-item" data-view="queues" onclick="switchView('queues')">
             <span>Redis Queues</span><span id="cnt-queues" class="nav-count">0</span>
@@ -641,13 +644,45 @@
       <!-- DATABASES -->
       <div id="view-databases" class="view">
         <section class="card">
-          <div class="card-header"><h2>PostgreSQL Databases</h2></div>
+          <div class="card-header"><h2>SQL Databases (PostgreSQL 16 &amp; MySQL / MariaDB 11.4)</h2></div>
           <div id="dbs-list" class="empty">Loading...</div>
           <div class="inline-form">
-            <input id="db-name" placeholder="Database name (e.g. bank, ledger)" />
-            <input id="db-size" value="1Gi" style="max-width: 110px;" />
+            <input id="db-name" placeholder="Database name (e.g. bank, shop)" />
+            <select id="db-engine" style="max-width: 175px;">
+              <option value="postgres">PostgreSQL 16</option>
+              <option value="mysql">MySQL / MariaDB 11.4</option>
+            </select>
+            <input id="db-size" value="1Gi" style="max-width: 95px;" />
             <button class="primary" onclick="createDb(this)">Create Database</button>
           </div>
+        </section>
+      </div>
+
+      <!-- LAKEHOUSE (DUCKDB OVER SILO S3) -->
+      <div id="view-lakehouse" class="view">
+        <section class="card" style="margin-bottom:18px;">
+          <div class="card-header">
+            <h2>RAIOS Lakehouse (In-Process DuckDB SQL over Silo S3)</h2>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span id="lh-badge" class="badge ready">DuckDB • 0 MiB K8s RAM</span>
+              <button class="mini" onclick="loadLakehouseStatus(true)">Scan S3</button>
+            </div>
+          </div>
+          <p style="margin:0 0 12px;font-size:0.84rem;color:var(--muted);">
+            Query archived JSON, CSV, and Parquet files directly from Silo S3 using SQL (AWS Athena / GCP BigQuery / Azure Synapse equivalent) with zero extra Kubernetes pod RAM.
+          </p>
+          <div id="lh-presets" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"></div>
+          <textarea id="lh-sql" rows="4" class="mono" style="width:100%;box-sizing:border-box;background:var(--input);color:var(--text);border:1px solid var(--border-strong);border-radius:8px;padding:10px 12px;font-size:0.82rem;resize:vertical;" placeholder="SELECT * FROM read_json_auto('s3://statements/plant-dna/*.json') LIMIT 20;">SELECT 'RAIOS Lakehouse Ready' AS status, version() AS duckdb_version;</textarea>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px;flex-wrap:wrap;">
+            <span id="lh-meta" class="mono" style="font-size:0.78rem;color:var(--muted);">Ready to query Silo S3</span>
+            <button class="primary" id="lh-run-btn" onclick="runLakehouseQuery(this)">Run SQL Query</button>
+          </div>
+          <div id="lh-results" style="margin-top:14px;overflow-x:auto;"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header"><h2>Discovered S3 Datasets (JSON / CSV / Parquet)</h2></div>
+          <div id="lh-datasets" class="empty">Click "Scan S3" to list queryable objects in Silo S3.</div>
         </section>
       </div>
 
@@ -1098,6 +1133,7 @@
       ai: 'RAIOS Intelligence (Local AI)',
       metrics: 'Ultra-Thin Metrics (CPU & RAM)',
       ztrust: 'RAIOS ZTrust & Landing Zone',
+      lakehouse: 'RAIOS Lakehouse (DuckDB SQL)',
       logs: 'Unified Workload Logs',
       operations: 'Control-Plane Operations',
     };
@@ -1151,6 +1187,9 @@
       const btn = document.querySelector(`.nav-item[data-view="${name}"]`);
       if (btn) btn.classList.add('active');
       document.getElementById('page-title').textContent = VIEW_TITLES[name] || 'RAIOS';
+      if (name === 'lakehouse' && !window._lhLoaded) {
+        loadLakehouseStatus(false);
+      }
     }
 
     function badgeClass(state) {
@@ -1593,15 +1632,15 @@
           : '<div class="empty">No VM-style compute instances running.</div>';
 
         document.getElementById('dbs-list').innerHTML = dbs.length
-          ? `<table><tr><th>Name</th><th>Endpoint</th><th>State</th><th></th></tr>${dbs.map(d =>
-              `<tr><td class="mono">${d.name}</td><td>${endpointHtml(d.endpoint)}</td><td>${badge(d.state)}</td>
+          ? `<table><tr><th>Name</th><th>Engine</th><th>Endpoint</th><th>State</th><th></th></tr>${dbs.map(d =>
+              `<tr><td class="mono">${d.name}</td><td><span class="badge ${d.engine === 'mysql' ? 'starting' : 'ready'}">${d.engine === 'mysql' ? 'MySQL / MariaDB' : 'PostgreSQL'}</span></td><td>${endpointHtml(d.endpoint)}</td><td>${badge(d.state)}</td>
                <td style="white-space:nowrap;">
                  <button class="mini" onclick="openDbInsightsModal('${d.name}')">Insights</button>
                  <button class="mini" onclick="openDiagnoseModal('${d.name}')">Diagnose</button>
                  <button class="danger mini" onclick="openConfirmModal('/databases/${d.name}', 'database ${d.name}', true)">Delete</button>
                </td></tr>`
             ).join('')}</table>`
-          : '<div class="empty">No PostgreSQL databases.</div>';
+          : '<div class="empty">No SQL databases deployed.</div>';
 
         document.getElementById('docdbs-list').innerHTML = docdbs.length
           ? `<table><tr><th>Name</th><th>Endpoint (MongoDB API)</th><th>State</th><th></th></tr>${docdbs.map(d =>
@@ -1860,15 +1899,95 @@
 
     async function createDb(btn) {
       const name = document.getElementById('db-name').value.trim();
+      const engine = document.getElementById('db-engine').value || 'postgres';
       const size = document.getElementById('db-size').value.trim() || '1Gi';
       if (!name) return;
       await withBusy(btn, async () => {
         try {
-          await api('/databases', { method: 'POST', body: JSON.stringify({ name, size, wait: false }) });
+          await api('/databases', { method: 'POST', body: JSON.stringify({ name, engine, size, wait: false }) });
           document.getElementById('db-name').value = '';
-          notify(`Created database '${name}'`, 'ok');
+          notify(`Created ${engine === 'mysql' ? 'MySQL/MariaDB' : 'PostgreSQL'} database '${name}'`, 'ok');
           refreshAll();
         } catch (err) { notify(`Error: ${err.message}`, 'err'); }
+      });
+    }
+
+    async function loadLakehouseStatus(forceToast = false) {
+      const dsEl = document.getElementById('lh-datasets');
+      const badgeEl = document.getElementById('lh-badge');
+      const presetsEl = document.getElementById('lh-presets');
+      dsEl.innerHTML = '<div class="empty">Scanning Silo S3 buckets...</div>';
+      try {
+        const data = await api('/lakehouse');
+        window._lhLoaded = true;
+        badgeEl.className = `badge ${data.duckdb_installed ? 'ready' : 'degraded'}`;
+        badgeEl.textContent = data.duckdb_installed
+          ? `DuckDB ${data.duckdb_version} • 0 MiB K8s RAM`
+          : 'DuckDB not installed';
+        const presets = data.presets || [];
+        presetsEl.innerHTML = presets.map((p, idx) =>
+          `<button class="mini" onclick="applyLakehousePreset(${idx})">${p.label}</button>`
+        ).join('');
+        window._lhPresets = presets;
+
+        const objects = data.objects || [];
+        dsEl.innerHTML = objects.length
+          ? `<table><tr><th>S3 URI</th><th>Format</th><th>Size</th><th></th></tr>${objects.map(o =>
+              `<tr><td class="mono">${o.uri}</td><td><span class="badge ready">${(o.format || '').toUpperCase()}</span></td><td>${o.size || '-'}</td>
+               <td><button class="mini" onclick="queryDatasetUri('${o.uri}', '${o.format}')">Query</button></td></tr>`
+            ).join('')}</table>`
+          : '<div class="empty">No JSON/CSV/Parquet objects in Silo S3 yet. Archive a report from Plant DNA Detective or RAIOS Bank, then click Scan S3.</div>';
+        if (forceToast) notify(`Scanned Silo S3: ${objects.length} dataset(s) found`, 'ok');
+      } catch (err) {
+        dsEl.innerHTML = `<div class="empty">Failed to scan Silo S3: ${err.message}</div>`;
+      }
+    }
+
+    function applyLakehousePreset(idx) {
+      const p = (window._lhPresets || [])[idx];
+      if (!p) return;
+      document.getElementById('lh-sql').value = p.sql;
+      runLakehouseQuery(document.getElementById('lh-run-btn'));
+    }
+
+    function queryDatasetUri(uri, fmt) {
+      const fn = fmt === 'csv' ? 'read_csv_auto' : (fmt === 'parquet' ? 'read_parquet' : 'read_json_auto');
+      document.getElementById('lh-sql').value = `SELECT * FROM ${fn}('${uri}') LIMIT 50;`;
+      runLakehouseQuery(document.getElementById('lh-run-btn'));
+    }
+
+    async function runLakehouseQuery(btn) {
+      const sql = (document.getElementById('lh-sql').value || '').trim();
+      const metaEl = document.getElementById('lh-meta');
+      const resEl = document.getElementById('lh-results');
+      if (!sql) return;
+      await withBusy(btn, async () => {
+        metaEl.textContent = 'Running DuckDB SQL query...';
+        try {
+          const data = await api('/lakehouse/query', {
+            method: 'POST',
+            body: JSON.stringify({ sql, limit: 200 }),
+          });
+          const cols = data.columns || [];
+          const rows = data.rows || [];
+          metaEl.textContent = `${data.row_count} row(s) in ${data.elapsed_ms} ms` +
+            (data.fetched_s3_files ? ` • ${data.fetched_s3_files} S3 file(s) scanned` : '') +
+            (data.truncated ? ' (truncated to 200)' : '');
+          if (!cols.length) {
+            resEl.innerHTML = '<div class="empty">Query executed (0 columns returned).</div>';
+          } else {
+            const esc = v => String(v === null || v === undefined ? '' : v)
+              .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            resEl.innerHTML = `<table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>` +
+              rows.map(r => `<tr>${r.map(v => `<td class="mono">${esc(v)}</td>`).join('')}</tr>`).join('') +
+              `</tbody></table>`;
+          }
+          notify(`Query finished in ${data.elapsed_ms} ms`, 'ok');
+        } catch (err) {
+          metaEl.textContent = 'Query error';
+          resEl.innerHTML = `<div class="empty" style="color:var(--danger-fg);">${err.message}</div>`;
+          notify(`SQL Error: ${err.message}`, 'err');
+        }
       });
     }
 

@@ -23,7 +23,21 @@ POSTGRES_IMAGE = "postgres:16-alpine"
 POSTGRES_PORT = 5432
 POSTGRES_USER = "raios"
 
+MYSQL_IMAGE = "mariadb:11.4"
+MYSQL_PORT = 3306
+MYSQL_USER = "raios"
+
 _NAME_PATTERN = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
+
+
+def normalize_db_engine(engine: str) -> str:
+    val = (engine or "postgres").strip().lower()
+    if val in ("postgres", "postgresql", "pg"):
+        return "postgresql"
+    if val in ("mysql", "mariadb"):
+        return "mysql"
+    print(f"[RAIOS] Unsupported database engine '{engine}'. Supported: postgres, mysql.")
+    raise typer.Exit(code=1)
 
 
 def validate_db_name(name: str) -> str:
@@ -229,6 +243,186 @@ def build_postgres_manifests(
     return yaml.safe_dump_all(docs, sort_keys=False)
 
 
+def build_mysql_manifests(
+    name: str,
+    *,
+    namespace: str,
+    password: str,
+    storage_size: str = "1Gi",
+    include_secret: bool = True,
+) -> str:
+    """
+    Build Kubernetes YAML manifests (Secret, ClusterIP Service, StatefulSet + PVC)
+    for a RAIOS-managed MySQL-compatible (MariaDB 11.4) instance.
+    """
+    res_name = resource_name(name)
+    sec_name = secret_name(name)
+    sql_db = sql_database_name(name)
+    host = f"{res_name}.{namespace}.svc.cluster.local"
+    database_url = f"mysql://{MYSQL_USER}:{password}@{host}:{MYSQL_PORT}/{sql_db}"
+
+    labels = {
+        "app": res_name,
+        "app.kubernetes.io/managed-by": "raios",
+        "raios.io/resource-type": "database",
+        "raios.io/database": name,
+        "raios.io/engine": "mysql",
+    }
+
+    docs: list[dict] = []
+
+    if include_secret:
+        docs.append(
+            {
+                "apiVersion": "v1",
+                "kind": "Secret",
+                "metadata": {
+                    "name": sec_name,
+                    "namespace": namespace,
+                    "labels": labels,
+                },
+                "type": "Opaque",
+                "stringData": {
+                    "ENGINE": "mysql",
+                    "MARIADB_ROOT_PASSWORD": password,
+                    "MARIADB_DATABASE": sql_db,
+                    "MARIADB_USER": MYSQL_USER,
+                    "MARIADB_PASSWORD": password,
+                    "MYSQL_HOST": host,
+                    "MYSQL_PORT": str(MYSQL_PORT),
+                    "MYSQL_DATABASE": sql_db,
+                    "MYSQL_USER": MYSQL_USER,
+                    "MYSQL_PASSWORD": password,
+                    "DATABASE_URL": database_url,
+                },
+            }
+        )
+
+    docs.append(
+        {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+                "name": res_name,
+                "namespace": namespace,
+                "labels": labels,
+            },
+            "spec": {
+                "type": "ClusterIP",
+                "selector": {"app": res_name},
+                "ports": [
+                    {
+                        "name": "mysql",
+                        "port": MYSQL_PORT,
+                        "targetPort": "mysql",
+                    }
+                ],
+            },
+        }
+    )
+
+    docs.append(
+        {
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "metadata": {
+                "name": res_name,
+                "namespace": namespace,
+                "labels": labels,
+            },
+            "spec": {
+                "serviceName": res_name,
+                "replicas": 1,
+                "selector": {"matchLabels": {"app": res_name}},
+                "template": {
+                    "metadata": {"labels": labels},
+                    "spec": {
+                        "containers": [
+                            {
+                                "name": "mysql",
+                                "image": MYSQL_IMAGE,
+                                "ports": [
+                                    {
+                                        "name": "mysql",
+                                        "containerPort": MYSQL_PORT,
+                                    }
+                                ],
+                                "envFrom": [
+                                    {
+                                        "secretRef": {
+                                            "name": sec_name,
+                                        }
+                                    }
+                                ],
+                                "resources": {
+                                    "requests": {
+                                        "cpu": "100m",
+                                        "memory": "128Mi",
+                                    },
+                                    "limits": {
+                                        "cpu": "500m",
+                                        "memory": "512Mi",
+                                    },
+                                },
+                                "readinessProbe": {
+                                    "exec": {
+                                        "command": [
+                                            "sh",
+                                            "-c",
+                                            'mariadb-admin ping -h 127.0.0.1 -u "$MARIADB_USER" -p"$MARIADB_PASSWORD"',
+                                        ]
+                                    },
+                                    "initialDelaySeconds": 10,
+                                    "periodSeconds": 10,
+                                    "timeoutSeconds": 5,
+                                    "failureThreshold": 6,
+                                },
+                                "livenessProbe": {
+                                    "exec": {
+                                        "command": [
+                                            "sh",
+                                            "-c",
+                                            'mariadb-admin ping -h 127.0.0.1 -u "$MARIADB_USER" -p"$MARIADB_PASSWORD"',
+                                        ]
+                                    },
+                                    "initialDelaySeconds": 25,
+                                    "periodSeconds": 15,
+                                    "timeoutSeconds": 5,
+                                    "failureThreshold": 6,
+                                },
+                                "volumeMounts": [
+                                    {
+                                        "name": "data",
+                                        "mountPath": "/var/lib/mysql",
+                                    }
+                                ],
+                            }
+                        ]
+                    },
+                },
+                "volumeClaimTemplates": [
+                    {
+                        "metadata": {
+                            "name": "data",
+                            "labels": labels,
+                        },
+                        "spec": {
+                            "accessModes": ["ReadWriteOnce"],
+                            "resources": {
+                                "requests": {
+                                    "storage": storage_size,
+                                }
+                            },
+                        },
+                    }
+                ],
+            },
+        }
+    )
+
+    return yaml.safe_dump_all(docs, sort_keys=False)
+
+
 def _print_result(result) -> bool:
     if result.stdout:
         print(result.stdout.strip())
@@ -246,11 +440,12 @@ def _sync_db_secret_to_floci(
     system_namespace: str,
     context: str,
     password: str,
+    engine: str = "postgresql",
 ) -> bool:
     """
-    If Floci is running in system_namespace, sync the PostgreSQL connection
+    If Floci is running in system_namespace, sync the SQL database connection
     credentials to Floci Secrets Manager as `raios/db/<name>` so AWS SDK apps
-    can discover the Kubernetes PostgreSQL instance via Secrets Manager.
+    can discover the Kubernetes database instance via Secrets Manager.
     """
     check = run_kubectl(
         "get",
@@ -267,15 +462,24 @@ def _sync_db_secret_to_floci(
     pg_db = sql_database_name(name)
     host = f"{res_name}.{namespace}.svc.cluster.local"
     secret_id = f"raios/db/{name}"
+    if engine == "mysql":
+        port = MYSQL_PORT
+        username = MYSQL_USER
+        url = f"mysql://{username}:{password}@{host}:{port}/{pg_db}"
+    else:
+        port = POSTGRES_PORT
+        username = POSTGRES_USER
+        url = f"postgresql://{username}:{password}@{host}:{port}/{pg_db}"
+
     secret_payload = json.dumps(
         {
-            "engine": "postgres",
+            "engine": "mysql" if engine == "mysql" else "postgres",
             "host": host,
-            "port": POSTGRES_PORT,
+            "port": port,
             "dbname": pg_db,
-            "username": POSTGRES_USER,
+            "username": username,
             "password": password,
-            "url": f"postgresql://{POSTGRES_USER}:{password}@{host}:{POSTGRES_PORT}/{pg_db}",
+            "url": url,
         }
     )
 
@@ -302,38 +506,52 @@ def _sync_db_secret_to_floci(
 def db_create(
     name: str,
     *,
+    engine: str = "postgres",
     size: str = "1Gi",
     wait: bool = True,
     timeout: str = "180s",
 ) -> None:
     validate_db_name(name)
+    norm_engine = normalize_db_engine(engine)
     context, system_ns, namespace = get_kube_namespaces()
     res_name = resource_name(name)
     sec_name = secret_name(name)
 
     existing_secret = get_secret_data(sec_name, namespace=namespace, context=context)
-    if existing_secret and existing_secret.get("POSTGRES_PASSWORD"):
-        password = existing_secret["POSTGRES_PASSWORD"]
+    pw_key = "MYSQL_PASSWORD" if norm_engine == "mysql" else "POSTGRES_PASSWORD"
+    if existing_secret and existing_secret.get(pw_key):
+        password = existing_secret[pw_key]
         include_secret = False
         print(f"[RAIOS] Reusing existing credentials secret '{sec_name}'.")
     else:
         password = secrets.token_urlsafe(18)
         include_secret = True
 
-    manifest_yaml = build_postgres_manifests(
-        name,
-        namespace=namespace,
-        password=password,
-        storage_size=size,
-        include_secret=include_secret,
-    )
+    if norm_engine == "mysql":
+        manifest_yaml = build_mysql_manifests(
+            name,
+            namespace=namespace,
+            password=password,
+            storage_size=size,
+            include_secret=include_secret,
+        )
+        engine_label = "MySQL (MariaDB 11.4)"
+    else:
+        manifest_yaml = build_postgres_manifests(
+            name,
+            namespace=namespace,
+            password=password,
+            storage_size=size,
+            include_secret=include_secret,
+        )
+        engine_label = "PostgreSQL 16"
 
     result = apply_manifest_yaml(manifest_yaml, namespace=namespace, context=context)
     if not _print_result(result):
         raise typer.Exit(code=1)
 
     if wait:
-        print(f"[RAIOS] Waiting for PostgreSQL '{name}' (statefulset/{res_name}) to become ready...")
+        print(f"[RAIOS] Waiting for {engine_label} '{name}' (statefulset/{res_name}) to become ready...")
         rollout = wait_for_statefulset_rollout(
             res_name,
             namespace=namespace,
@@ -349,10 +567,11 @@ def db_create(
         system_namespace=system_ns,
         context=context,
         password=password,
+        engine=norm_engine,
     )
 
     endpoint = get_service_endpoint(res_name, namespace=namespace, context=context)
-    print(f"[RAIOS] Database ready: {name} (statefulset/{res_name} in {namespace})")
+    print(f"[RAIOS] Database ready: {name} [{engine_label}] (statefulset/{res_name} in {namespace})")
     if endpoint:
         print(f"[RAIOS] Endpoint      : {endpoint}")
     if synced:
@@ -415,6 +634,10 @@ def db_status(name: str) -> None:
         print(f"Endpoint: {endpoint}")
 
 
+def _is_mysql_secret(data: dict) -> bool:
+    return (data.get("ENGINE") or "").lower() == "mysql" or "MYSQL_PASSWORD" in data
+
+
 def db_credentials(name: str) -> None:
     validate_db_name(name)
     context, namespace = get_kube_target()
@@ -425,15 +648,26 @@ def db_credentials(name: str) -> None:
         print(f"[RAIOS] Credentials not found for database '{name}' (secret/{sec_name}).")
         raise typer.Exit(code=1)
 
+    is_mysql = _is_mysql_secret(data)
     print()
     print(f"RAIOS DATABASE CREDENTIALS ({name})")
     print("-" * 50)
-    print(f"Host         : {data.get('POSTGRES_HOST', '')}")
-    print(f"Port         : {data.get('POSTGRES_PORT', str(POSTGRES_PORT))}")
-    print(f"Database     : {data.get('POSTGRES_DB', sql_database_name(name))}")
-    print(f"Username     : {data.get('POSTGRES_USER', POSTGRES_USER)}")
-    print(f"Password     : {data.get('POSTGRES_PASSWORD', '')}")
-    print(f"DATABASE_URL : {data.get('DATABASE_URL', '')}")
+    if is_mysql:
+        print("Engine       : mysql (MariaDB 11.4)")
+        print(f"Host         : {data.get('MYSQL_HOST', '')}")
+        print(f"Port         : {data.get('MYSQL_PORT', str(MYSQL_PORT))}")
+        print(f"Database     : {data.get('MYSQL_DATABASE', sql_database_name(name))}")
+        print(f"Username     : {data.get('MYSQL_USER', MYSQL_USER)}")
+        print(f"Password     : {data.get('MYSQL_PASSWORD', '')}")
+        print(f"DATABASE_URL : {data.get('DATABASE_URL', '')}")
+    else:
+        print("Engine       : postgresql (16)")
+        print(f"Host         : {data.get('POSTGRES_HOST', '')}")
+        print(f"Port         : {data.get('POSTGRES_PORT', str(POSTGRES_PORT))}")
+        print(f"Database     : {data.get('POSTGRES_DB', sql_database_name(name))}")
+        print(f"Username     : {data.get('POSTGRES_USER', POSTGRES_USER)}")
+        print(f"Password     : {data.get('POSTGRES_PASSWORD', '')}")
+        print(f"DATABASE_URL : {data.get('DATABASE_URL', '')}")
     print()
 
 
@@ -448,16 +682,27 @@ def db_connect(name: str) -> None:
         print(f"[RAIOS] Credentials not found for database '{name}'. Is it created?")
         raise typer.Exit(code=1)
 
-    user = data.get("POSTGRES_USER", POSTGRES_USER)
-    pg_db = data.get("POSTGRES_DB", sql_database_name(name))
-
-    print(f"[RAIOS] Connecting to PostgreSQL '{name}' as '{user}'...")
-    code = exec_interactive(
-        f"statefulset/{res_name}",
-        ["psql", "-U", user, "-d", pg_db],
-        namespace=namespace,
-        context=context,
-    )
+    if _is_mysql_secret(data):
+        user = data.get("MYSQL_USER", MYSQL_USER)
+        pw = data.get("MYSQL_PASSWORD", "")
+        sql_db = data.get("MYSQL_DATABASE", sql_database_name(name))
+        print(f"[RAIOS] Connecting to MySQL (MariaDB) '{name}' as '{user}'...")
+        code = exec_interactive(
+            f"statefulset/{res_name}",
+            ["mariadb", "-u", user, f"-p{pw}", sql_db],
+            namespace=namespace,
+            context=context,
+        )
+    else:
+        user = data.get("POSTGRES_USER", POSTGRES_USER)
+        pg_db = data.get("POSTGRES_DB", sql_database_name(name))
+        print(f"[RAIOS] Connecting to PostgreSQL '{name}' as '{user}'...")
+        code = exec_interactive(
+            f"statefulset/{res_name}",
+            ["psql", "-U", user, "-d", pg_db],
+            namespace=namespace,
+            context=context,
+        )
     if code != 0:
         raise typer.Exit(code=code)
 
@@ -642,17 +887,103 @@ SELECT json_build_object(
 """.strip()
 
 
+def _mysql_insights_data(name: str, res_name: str, sec_data: dict, namespace: str, context: str) -> dict:
+    user = sec_data.get("MYSQL_USER") or MYSQL_USER
+    pw = sec_data.get("MYSQL_PASSWORD") or ""
+    db_name = sec_data.get("MYSQL_DATABASE") or sql_database_name(name)
+    sql = (
+        "SELECT @@version, @@max_connections, "
+        "(SELECT VARIABLE_VALUE FROM information_schema.GLOBAL_STATUS WHERE VARIABLE_NAME='Uptime'), "
+        "(SELECT VARIABLE_VALUE FROM information_schema.GLOBAL_STATUS WHERE VARIABLE_NAME='Threads_connected'), "
+        "(SELECT VARIABLE_VALUE FROM information_schema.GLOBAL_STATUS WHERE VARIABLE_NAME='Threads_running'), "
+        "(SELECT VARIABLE_VALUE FROM information_schema.GLOBAL_STATUS WHERE VARIABLE_NAME='Queries'), "
+        "COALESCE((SELECT SUM(data_length + index_length) FROM information_schema.TABLES WHERE table_schema=DATABASE()), 0);"
+    )
+    res = exec_command(
+        f"statefulset/{res_name}",
+        ["mariadb", "-N", "-B", "-u", user, f"-p{pw}", db_name, "-e", sql],
+        namespace=namespace,
+        context=context,
+    )
+    if res.returncode != 0 or not (res.stdout or "").strip():
+        err = (res.stderr or res.stdout or "MySQL/MariaDB pod is not ready").strip()
+        raise RuntimeError(f"Failed to query Performance Insights for '{name}': {err}")
+    parts = (res.stdout or "").strip().splitlines()[-1].split("\t")
+    version = parts[0] if len(parts) > 0 else "MariaDB"
+    max_conns = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 151
+    uptime_s = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0
+    connected = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 1
+    running = int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else 1
+    queries = int(parts[5]) if len(parts) > 5 and parts[5].isdigit() else 0
+    size_bytes = int(parts[6]) if len(parts) > 6 and parts[6].isdigit() else 0
+    size_pretty = f"{size_bytes / (1024 * 1024):.1f} MB" if size_bytes >= 1024 * 1024 else f"{size_bytes / 1024:.1f} kB"
+
+    tbl_res = exec_command(
+        f"statefulset/{res_name}",
+        [
+            "mariadb", "-N", "-B", "-u", user, f"-p{pw}", db_name, "-e",
+            "SELECT table_name, COALESCE(data_length + index_length, 0), COALESCE(table_rows, 0) "
+            "FROM information_schema.TABLES WHERE table_schema=DATABASE() ORDER BY (data_length + index_length) DESC LIMIT 10;",
+        ],
+        namespace=namespace,
+        context=context,
+    )
+    top_tables = []
+    if tbl_res.returncode == 0 and tbl_res.stdout.strip():
+        for line in tbl_res.stdout.strip().splitlines():
+            cols = line.split("\t")
+            if len(cols) >= 3:
+                b = int(cols[1]) if cols[1].isdigit() else 0
+                top_tables.append({
+                    "table_name": cols[0],
+                    "total_size": f"{b / 1024:.1f} kB",
+                    "live_rows": int(cols[2]) if cols[2].isdigit() else 0,
+                    "dead_rows": 0,
+                    "seq_scan": 0,
+                    "idx_scan": 0,
+                })
+
+    return {
+        "name": name,
+        "engine": "mysql",
+        "database": db_name,
+        "resource": res_name,
+        "version": version,
+        "max_connections": max_conns,
+        "uptime_seconds": uptime_s,
+        "db_size_pretty": size_pretty,
+        "db_size_bytes": size_bytes,
+        "stats": {
+            "active_connections": connected,
+            "xact_commit": queries,
+            "xact_rollback": 0,
+            "cache_hit_ratio": 100.0,
+            "deadlocks": 0,
+        },
+        "connections": {
+            "total": connected,
+            "active": running,
+            "idle": max(0, connected - running),
+            "waiting": 0,
+        },
+        "active_queries": [],
+        "top_tables": top_tables,
+    }
+
+
 def db_insights_data(name: str) -> dict:
     """
-    Collect on-demand AWS RDS Performance Insights-style PostgreSQL metrics
-    directly from pg_stat_database, pg_stat_activity, and pg_stat_user_tables
-    (0 MiB extra RAM, 0 sidecars).
+    Collect on-demand AWS RDS Performance Insights-style SQL metrics
+    directly from PostgreSQL or MySQL/MariaDB (0 MiB extra RAM, 0 sidecars).
     """
     validate_db_name(name)
     context, namespace = get_kube_target()
     res_name = resource_name(name)
     db_name = sql_database_name(name)
     sec_data = get_secret_data(secret_name(name), namespace=namespace, context=context) or {}
+    if _is_mysql_secret(sec_data):
+        return _mysql_insights_data(name, res_name, sec_data, namespace, context)
+
     user = sec_data.get("POSTGRES_USER") or POSTGRES_USER
     db_name = sec_data.get("POSTGRES_DB") or db_name
 
@@ -673,6 +1004,7 @@ def db_insights_data(name: str) -> dict:
         raise RuntimeError(f"Unexpected Performance Insights output for '{name}': {raw[:200]}")
     payload = json.loads(raw[start : end + 1])
     payload["name"] = name
+    payload["engine"] = "postgresql"
     payload["database"] = db_name
     payload["resource"] = res_name
     return payload

@@ -153,6 +153,11 @@ from raioscli.control.ingress import (
     ingress_expose,
     ingress_list,
 )
+from raioscli.control.lakehouse import (
+    lakehouse_query,
+    lakehouse_status,
+    lakehouse_tables,
+)
 from raioscli.control.lifecycle import region_restart, region_start, region_stop
 from raioscli.control.metrics import (
     metrics_disable,
@@ -229,7 +234,11 @@ workload_app = typer.Typer(
     no_args_is_help=True,
 )
 db_app = typer.Typer(
-    help="Manage persistent PostgreSQL databases in the RAIOS region.",
+    help="Manage persistent SQL databases (PostgreSQL 16 / MySQL-MariaDB 11.4) in the RAIOS region.",
+    no_args_is_help=True,
+)
+lakehouse_app = typer.Typer(
+    help="RAIOS Lakehouse: In-process DuckDB SQL analytics over Silo S3 (0 MiB extra K8s RAM).",
     no_args_is_help=True,
 )
 docdb_app = typer.Typer(
@@ -345,6 +354,7 @@ app.add_typer(workload_app, name="app")
 app.add_typer(job_app, name="job")
 app.add_typer(function_app, name="function")
 app.add_typer(db_app, name="db")
+app.add_typer(lakehouse_app, name="lakehouse")
 app.add_typer(docdb_app, name="docdb")
 app.add_typer(queue_app, name="queue")
 app.add_typer(volume_app, name="volume")
@@ -844,17 +854,23 @@ def app_shell_cmd(
 
 @db_app.command("create")
 def db_create_cmd(
-    name: str = typer.Argument(..., help="Database name (e.g. bank)"),
+    name: str = typer.Argument(..., help="Database name (e.g. bank, shop)"),
+    engine: str = typer.Option(
+        "postgres",
+        "--engine",
+        "-e",
+        help="SQL engine: 'postgres' (PostgreSQL 16) or 'mysql' (MariaDB 11.4).",
+    ),
     size: str = typer.Option("1Gi", "--size", help="Persistent volume size (e.g. 1Gi, 5Gi)."),
     wait: bool = typer.Option(
         True,
         "--wait/--no-wait",
-        help="Wait for PostgreSQL StatefulSet to become ready.",
+        help="Wait for database StatefulSet to become ready.",
     ),
     timeout: str = typer.Option("180s", "--timeout", help="Rollout wait timeout."),
 ) -> None:
-    """Create a persistent PostgreSQL database (StatefulSet + Service + Secret + PVC)."""
-    db_create(name, size=size, wait=wait, timeout=timeout)
+    """Create a persistent PostgreSQL or MySQL/MariaDB database (StatefulSet + Service + Secret + PVC)."""
+    db_create(name, engine=engine, size=size, wait=wait, timeout=timeout)
 
 
 @db_app.command("list")
@@ -2146,6 +2162,35 @@ def azure_disable_cmd(
 ) -> None:
     """Disable floci-az (preserves PVC by default)."""
     cloud_disable("azure", delete_data=delete_data)
+
+
+# --------------------------------------------------
+# RAIOS Lakehouse (In-Process DuckDB over Silo S3)
+# --------------------------------------------------
+
+
+@lakehouse_app.command("status")
+def lakehouse_status_cmd() -> None:
+    """Show RAIOS Lakehouse (DuckDB) engine status, Silo S3 buckets, and queryable datasets."""
+    lakehouse_status()
+
+
+@lakehouse_app.command("tables")
+def lakehouse_tables_cmd() -> None:
+    """List queryable JSON, CSV, and Parquet files in Silo S3 with ready-to-run SQL."""
+    lakehouse_tables()
+
+
+@lakehouse_app.command("query")
+def lakehouse_query_cmd(
+    sql: str = typer.Argument(
+        ...,
+        help="DuckDB SQL query (supports s3://<bucket>/<pattern> for JSON/CSV/Parquet).",
+    ),
+    limit: int = typer.Option(50, "--limit", "-n", help="Max rows to display."),
+) -> None:
+    """Run an in-process DuckDB SQL query over Silo S3 data (0 MiB extra K8s RAM)."""
+    lakehouse_query(sql, limit=limit)
 
 
 # --------------------------------------------------

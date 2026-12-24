@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "raioscli"
-version = "0.4.1"
+version = "0.5.0"
 description = "RAIOS — Your Personal Distributed Cloud on Docker Desktop Kubernetes"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -17,6 +17,7 @@ dependencies = [
     "fastapi",
     "pydantic",
     "uvicorn",
+    "duckdb",
 ]
 
 authors = [

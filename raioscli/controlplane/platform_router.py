@@ -69,6 +69,7 @@ from raioscli.control.ingress import (
     ingress_list_data,
 )
 from raioscli.control.job import job_create, job_delete, job_schedule
+from raioscli.control.lakehouse import lakehouse_query_data, lakehouse_status_data
 from raioscli.control.lifecycle import region_restart, region_start, region_stop
 from raioscli.control.metrics import collect_cluster_metrics, metrics_disable, metrics_enable
 from raioscli.control.multicloud import (
@@ -252,8 +253,14 @@ class FunctionCreateRequest(BaseModel):
 
 class DatabaseCreateRequest(BaseModel):
     name: str = Field(min_length=1)
+    engine: str = "postgres"
     size: str = "1Gi"
     wait: bool = False
+
+
+class LakehouseQueryRequest(BaseModel):
+    sql: str = Field(min_length=1)
+    limit: int = Field(default=200, ge=1, le=5000)
 
 
 class QueueCreateRequest(BaseModel):
@@ -732,16 +739,21 @@ def list_databases() -> list[dict[str, Any]]:
         context=context,
         selector="raios.io/resource-type=database",
     )
-    return [
-        {
-            "name": ((i.get("metadata") or {}).get("labels") or {}).get("raios.io/database")
-            or (i.get("metadata") or {}).get("name"),
-            "engine": "postgresql",
-            "state": _deployment_state(i),
-            "endpoint": f"{(i.get('metadata') or {}).get('name')}.{workloads_ns}.svc.cluster.local:5432",
-        }
-        for i in items
-    ]
+    results: list[dict[str, Any]] = []
+    for i in items:
+        meta = i.get("metadata") or {}
+        labels = meta.get("labels") or {}
+        engine = labels.get("raios.io/engine") or "postgresql"
+        port = 3306 if engine == "mysql" else 5432
+        results.append(
+            {
+                "name": labels.get("raios.io/database") or meta.get("name"),
+                "engine": engine,
+                "state": _deployment_state(i),
+                "endpoint": f"{meta.get('name')}.{workloads_ns}.svc.cluster.local:{port}",
+            }
+        )
+    return results
 
 
 @router.post("/databases", response_model=OperationRecord, status_code=201, tags=["databases"])
@@ -750,7 +762,7 @@ def create_database(req: DatabaseCreateRequest) -> OperationRecord:
         "database",
         req.name,
         "create",
-        lambda: db_create(req.name, size=req.size, wait=req.wait),
+        lambda: db_create(req.name, engine=req.engine, size=req.size, wait=req.wait),
     )
 
 
@@ -1498,6 +1510,19 @@ def remove_fiber_peer_api(region: str) -> OperationRecord:
 # --------------------------------------------------
 # Private Container Registry API (/registry — ECR/ACR)
 # --------------------------------------------------
+
+
+@router.get("/lakehouse", tags=["lakehouse"])
+def get_lakehouse_api() -> dict[str, Any]:
+    return lakehouse_status_data()
+
+
+@router.post("/lakehouse/query", tags=["lakehouse"])
+def run_lakehouse_query_api(req: LakehouseQueryRequest) -> dict[str, Any]:
+    try:
+        return lakehouse_query_data(req.sql, limit=req.limit)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/registry", tags=["storage"])

@@ -63,7 +63,7 @@ def test_platform_ready_and_overview(monkeypatch):
 
 def test_tracked_operations_for_apps_db_queue_storage(monkeypatch):
     monkeypatch.setattr(pr, "app_deploy", lambda name, **kw: None)
-    monkeypatch.setattr(pr, "db_create", lambda name, size="1Gi", wait=False: None)
+    monkeypatch.setattr(pr, "db_create", lambda name, engine="postgres", size="1Gi", wait=False: None)
     monkeypatch.setattr(pr, "queue_create", lambda name, persist=True, size="512Mi", wait=False: None)
     monkeypatch.setattr(pr, "storage_create", lambda bucket, wait=False: None)
 
