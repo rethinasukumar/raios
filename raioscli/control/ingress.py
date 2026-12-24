@@ -389,6 +389,39 @@ def ingress_delete(name: str) -> None:
     print(f"[RAIOS] Removed ingress route '{name}'.")
 
 
+def ensure_ingress_route(
+    name: str,
+    *,
+    port: int = 8000,
+    namespace: str | None = None,
+) -> str | None:
+    """
+    Best-effort auto-expose a route when RAIOS Local Ingress is enabled.
+    Preserves any existing route (including multi-region failover peers).
+    Returns the direct `http://<name>.localhost:<port>/` URL if exposed, else None.
+    """
+    try:
+        context, system_ns, _ = get_kube_namespaces()
+        dep = run_kubectl(
+            "get",
+            "deployment",
+            INGRESS_RESOURCE_NAME,
+            "-n",
+            system_ns,
+            context=context,
+            timeout=5,
+        )
+        if dep.returncode != 0:
+            return None
+        ingress_port, routes = load_ingress_state(system_namespace=system_ns, context=context)
+        if name in routes:
+            return routes[name].get("url") or f"http://{name}.localhost:{ingress_port}"
+        entry = ingress_expose(name, port=port, namespace=namespace)
+        return entry.get("url")
+    except Exception:
+        return None
+
+
 def ingress_list_data() -> dict[str, Any]:
     context, system_ns, _ = get_kube_namespaces()
     dep = run_kubectl(

@@ -5,6 +5,7 @@ import yaml
 from raioscli.control.aws import FLOCI_RESOURCE_NAME, floci_endpoint_url
 from raioscli.control.db import db_create, secret_name as db_secret_name
 from raioscli.control.function import function_deploy
+from raioscli.control.ingress import ensure_ingress_route
 from raioscli.control.job import job_delete, job_schedule
 from raioscli.control.queue import queue_create, secret_name as queue_secret_name
 from raioscli.control.region import get_kube_namespaces, load_region_config
@@ -270,6 +271,7 @@ def deploy_synthetic_bank(*, wait: bool = True, timeout: str = "240s") -> None:
             raise typer.Exit(code=1)
 
     endpoint = get_service_endpoint(BUNDLE_APP_NAME, namespace=workloads_ns, context=context)
+    ingress_url = ensure_ingress_route(BUNDLE_APP_NAME, port=BUNDLE_PORT, namespace=workloads_ns)
 
     print()
     print("SYNTHETIC BANK DEPLOYED")
@@ -286,8 +288,8 @@ def deploy_synthetic_bank(*, wait: bool = True, timeout: str = "240s") -> None:
         f"Local Access    : kubectl -n {workloads_ns} port-forward "
         f"svc/{BUNDLE_APP_NAME} {BUNDLE_PORT}:{BUNDLE_PORT}"
     )
-    print(f"RAIOS Bank UI   : http://synthetic-bank.localhost:8090/  (or http://localhost:{BUNDLE_PORT}/)")
-    print(f"API Docs        : http://localhost:{BUNDLE_PORT}/docs")
+    print(f"RAIOS Bank UI   : {ingress_url or f'http://synthetic-bank.localhost:8090'}/  (or http://localhost:{BUNDLE_PORT}/)")
+    print(f"API Docs        : {(ingress_url or f'http://localhost:{BUNDLE_PORT}')}/docs")
     print()
 
 

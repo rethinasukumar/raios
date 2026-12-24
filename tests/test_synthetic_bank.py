@@ -76,6 +76,11 @@ def test_synthetic_bank_one_click_deploy_and_delete(monkeypatch):
         "get_service_endpoint",
         lambda name, namespace, context: f"{name}.{namespace}.svc.cluster.local:8000",
     )
+    monkeypatch.setattr(
+        sb,
+        "ensure_ingress_route",
+        lambda name, port=8000, namespace=None: f"http://{name}.localhost:8090",
+    )
 
     deploy_res = runner.invoke(app, ["app", "deploy", "synthetic-bank"])
     assert deploy_res.exit_code == 0

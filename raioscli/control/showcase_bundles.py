@@ -3,6 +3,7 @@ from typing import Any
 import typer
 import yaml
 
+from raioscli.control.ingress import ensure_ingress_route
 from raioscli.control.region import get_kube_namespaces, load_region_config
 from raioscli.control.storage import STORE_SECRET_NAME
 from raioscli.providers.kubernetes import (
@@ -167,12 +168,16 @@ def deploy_showcase_bundle(name: str, *, namespace: str | None = None, wait: boo
             raise typer.Exit(code=1)
 
     endpoint = get_service_endpoint(name, namespace=target_ns, context=context)
+    ingress_url = ensure_ingress_route(name, port=int(spec["port"]), namespace=target_ns)
     print(f"\n{spec['title'].upper()} DEPLOYED")
     print("-" * 58)
     print(f"Application : deployment/{name} ({target_ns})")
     if endpoint:
         print(f"Service     : {endpoint}")
-    print(f"Expose URL  : raios ingress expose {name} --port {spec['port']}  ->  http://{name}.localhost:8090/\n")
+    if ingress_url:
+        print(f"Web UI      : {ingress_url}/  (auto-exposed via RAIOS Ingress)\n")
+    else:
+        print(f"Expose URL  : raios ingress expose {name} --port {spec['port']}  ->  http://{name}.localhost:8090/\n")
 
 
 def delete_showcase_bundle(name: str, *, namespace: str | None = None) -> None:
