@@ -8,6 +8,8 @@
 **RAIOS** is an Apache 2.0, persistent **personal distributed cloud** running on **Docker Desktop Kubernetes** — start on one laptop (~464 MiB RAM for the full stack) and scale across your own Windows (`amd64`) and macOS (`arm64`) machines with **RAIOS Fiber**, **AWS / GCP / Azure API compatibility** (via [Floci](https://floci.io)), **RAIOS ZTrust**, and **zero-K8s-RAM local AI** (via Docker Desktop Model Runner).
 
 > **Core principle:** **RAIOS** is the control plane & pluggable runtime. **Kubernetes** is the execution engine. **Floci** provides multi-cloud API compatibility.
+>
+> **Disclaimer:** RAIOS is a personal open-source project for learning, development, and experimentation. Not for production use. Not affiliated with my employer. Provided as-is under Apache 2.0 with no warranty.
 
 ---
 
