@@ -306,9 +306,11 @@ def get_node_status(
 
 
 def resolve_manifest(filename: str) -> Path:
+    pkg_bundles = Path(__file__).resolve().parents[1] / "bundles"
     candidates = [
         Path("kubernetes") / "workloads" / filename,
         WORKLOAD_DIR / filename,
+        pkg_bundles / filename,
     ]
     for path in candidates:
         if path.exists():

@@ -49,7 +49,7 @@ include-package-data = true
 include = ["raioscli*"]
 
 [tool.setuptools.package-data]
-raioscli = ["core/*.yaml", "controlplane/*.html", "bundles/*.html"]
+raioscli = ["core/*.yaml", "controlplane/*.html", "bundles/*.html", "bundles/*.yaml", "resources/*.json"]
 
 [project.optional-dependencies]
 controlplane = []

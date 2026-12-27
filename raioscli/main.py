@@ -411,7 +411,7 @@ def version() -> None:
     try:
         ver = pkg_version("raioscli")
     except PackageNotFoundError:
-        ver = "0.2.0-dev"
+        ver = "0.5.0"
     print(f"raioscli {ver}")
 
 
