@@ -265,6 +265,8 @@ raios azure enable   # floci-az on port 4577
 * **Safe-by-Default Persistence:** `db delete`, `queue delete`, `ai disable`, `aws disable`, and `region destroy` preserve PVCs unless `--delete-data` is passed.
 * **`Recreate` Deployment Strategy for Floci:** Floci's hybrid persistence uses an exclusive `.floci.lock` file on `/app/data`; `Recreate` guarantees zero lock contention across pod restarts.
 * **Honest Compatibility Scope:** `raios aws services`, `raios gcp services`, and `raios azure services` list only verified scopes rather than claiming 100% cloud parity.
+* **Lightweight ZTrust Posture Audit (`0–100`):** `raios ztrust audit` checks 6 live Kubernetes controls (Landing Zone Pod Security Standards `25`, default-deny NetworkPolicies `20`, ResourceQuotas/LimitRanges `15`, namespace-scoped RBAC `15`, zero privileged containers `15`, pinned image tags `10`). It is a zero-RAM posture check — not a full CIS Kubernetes Benchmark (`kube-bench`), Docker Hardened Images (DHI), or CVE scanner (Trivy).
+* **Logical Snapshot Failover vs. Synchronous HA:** `raios fiber failover` uses architecture-independent logical SHA-256 snapshots (`pg_dump` + Redis RDB + JSON) so workloads move cleanly across `amd64 ↔ arm64` (~29.6s verified), rather than synchronous zero-RPO OLTP replication.
 
 ---
 
